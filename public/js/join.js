@@ -1,10 +1,12 @@
 // Phone page: enter the game code from the big screen, then pick one of the six characters.
-import { db, signIn, describeError } from "./firebase.js";
-import { CHARACTERS, imageFor } from "./characters.js";
+import { db, signIn, describeError } from "./firebase.js?v=2";
+import { CHARACTERS, imageFor } from "./characters.js?v=2";
+import { LOBBY_STATE } from "./drejebog.js?v=2";
 import {
   ref,
   get,
   onValue,
+  onDisconnect,
   set,
   remove,
   serverTimestamp,
@@ -17,8 +19,11 @@ const CODE_KEY = "tgcpg.gameCode";
 let uid = null;
 let code = null;
 let players = {};
+let gameState = LOBBY_STATE;
+let scores = {};
 let busy = false;
-let unsubscribe = null;
+let listeners = [];
+let presenceFor = null;
 
 start();
 
@@ -79,20 +84,27 @@ async function gameExists(value) {
 function enterGame(value) {
   code = value;
   saveCode(value);
-  unsubscribe?.();
-  unsubscribe = onValue(
-    ref(db, `games/${code}/players`),
-    (snap) => {
+  listeners.forEach((off) => off());
+  const onError = (err) => showError(describeError(err));
+  listeners = [
+    onValue(ref(db, `games/${code}/players`), (snap) => {
       players = snap.val() || {};
       render();
-    },
-    (err) => showError(describeError(err)),
-  );
+    }, onError),
+    onValue(ref(db, `games/${code}/state`), (snap) => {
+      gameState = { ...LOBBY_STATE, ...(snap.val() || {}) };
+      render();
+    }, onError),
+    onValue(ref(db, `games/${code}/scores`), (snap) => {
+      scores = snap.val() || {};
+      render();
+    }, onError),
+  ];
 }
 
 function leaveGame() {
-  unsubscribe?.();
-  unsubscribe = null;
+  listeners.forEach((off) => off());
+  listeners = [];
   code = null;
   players = {};
   saveCode(null);
@@ -107,8 +119,23 @@ function mine() {
 
 function render() {
   const me = mine();
+  trackPresence(me);
   if (me) renderChosen(me);
   else renderPicker();
+}
+
+// Tell the admin this phone is connected. Firebase removes the mark by itself when the phone
+// goes offline (closed, locked or out of signal).
+function trackPresence(me) {
+  const id = me?.id || null;
+  if (id === presenceFor) return;
+  presenceFor = id;
+  if (!id) return;
+  const presenceRef = ref(db, `games/${code}/presence/${id}`);
+  onDisconnect(presenceRef)
+    .remove()
+    .then(() => set(presenceRef, true))
+    .catch(() => {});
 }
 
 function renderPicker() {
@@ -149,10 +176,26 @@ function renderChosen(me) {
       <img src="${imageFor(me.id)}" alt="${me.name}">
       <span class="tag">${me.name}</span>
     </div>
-    <h1>Du er ${me.name}</h1>
-    <p class="lede">Hold øje med storskærmen. Spillet starter, når alle er klar.</p>
-    <button class="secondary" id="switch">Skift karakter</button>`;
-  document.getElementById("switch").addEventListener("click", () => release(me));
+    ${chosenText(me)}`;
+  document.getElementById("switch")?.addEventListener("click", () => release(me));
+}
+
+function chosenText(me) {
+  const points = scores[me.id] || 0;
+  if (gameState.phase === "lobby") {
+    return `
+      <h1>Du er ${me.name}</h1>
+      <p class="lede">Hold øje med storskærmen. Spillet starter, når alle er klar.</p>
+      <button class="secondary" id="switch">Skift karakter</button>`;
+  }
+  if (gameState.paused) {
+    return `
+      <h1>Pause</h1>
+      <p class="lede">Spillet er sat på pause. Du har ${points} point.</p>`;
+  }
+  return `
+    <h1>${points} point</h1>
+    <p class="lede">Spillet er i gang. Kig på storskærmen.</p>`;
 }
 
 async function claim(id) {
@@ -175,6 +218,10 @@ async function release(me) {
   if (busy) return;
   busy = true;
   try {
+    // Clear the connected mark first: the rules only allow it while you still own the character.
+    await onDisconnect(ref(db, `games/${code}/presence/${me.id}`)).cancel();
+    await remove(ref(db, `games/${code}/presence/${me.id}`));
+    presenceFor = null;
     await remove(ref(db, `games/${code}/players/${me.id}`));
   } catch (err) {
     toast(describeError(err));

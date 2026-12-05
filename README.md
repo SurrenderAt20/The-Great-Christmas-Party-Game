@@ -1,9 +1,27 @@
 # The Great Christmas Party Game
 
-Browser party game for the julefrokost. The big screen runs `screen.html`; up to six players join on their phones at the site root with a four-digit game code and pick a character.
+Browser party game for the julefrokost, hosted on Firebase (https://the-great-christmas-party-game.web.app).
 
-- `public/`: the site deployed to Firebase Hosting (https://the-great-christmas-party-game.web.app)
-- `database.rules.json`: Realtime Database rules
-- On `localhost` the pages use the Firebase emulators. Add `?live` to the address to use the real database.
+| Page | Who | What |
+|---|---|---|
+| `/` | Players (phones) | Enter the game code, pick one of six characters |
+| `/screen` | The big screen | Creates the game, shows the code, follows the admin, plays all sound |
+| `/admin` | The host (phone) | Google login. Start, next/back, pause, show answer and score, points, soundboard, music |
 
-Deploy: `firebase deploy`
+## Sounds
+
+Put audio files in `public/audio/<group>/`. A folder named after a character (`kasper`, `lasse` …) holds that person's lines; `klar.*` plays automatically when they join. `musik/` is background music. Any other folder becomes a group on the soundboard. `audio/manifest.json` is rebuilt on every deploy.
+
+## Admin access
+
+Only Google accounts listed under `/admins/<uid>` in the database can control a game. Add one with:
+
+```
+firebase database:set /admins/<uid> --data true
+```
+
+## Deploy
+
+```
+firebase deploy
+```

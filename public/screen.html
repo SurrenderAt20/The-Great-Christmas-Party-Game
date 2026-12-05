@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Storskærm · The Great Christmas Party Game</title>
+  <meta name="robots" content="noindex">
+  <title>Storskærm – The Great Christmas Party Game</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
-  <script type="module" src="js/screen.js"></script>
+  <link rel="stylesheet" href="css/style.css?v=2">
+  <script type="module" src="js/screen.js?v=2"></script>
 </head>
 <body class="screen-body">
-  <main class="screen">
+  <main class="screen" data-view="lobby">
     <header class="screen-head">
       <h1 class="screen-title">The Great Christmas Party Game</h1>
       <section class="join-box" aria-label="Sådan kommer du med">
@@ -22,11 +23,23 @@
     </header>
 
     <ol class="lineup" id="lineup" aria-label="Karakterer"></ol>
+    <section class="stage" id="stage" aria-live="polite" hidden></section>
+    <ol class="scoreboard" id="scoreboard" aria-label="Stillingen" hidden></ol>
 
     <footer class="screen-foot">
       <p class="status" id="status" aria-live="polite">Opretter spillet …</p>
+      <p class="code-chip" id="code-chip"></p>
       <button class="text-button" id="new-game">Nyt spil</button>
     </footer>
   </main>
+
+  <div class="overlay pause-overlay" id="pause" hidden>
+    <p>Pause</p>
+  </div>
+
+  <div class="overlay start-overlay" id="start">
+    <button class="primary">Start storskærmen</button>
+    <p>Slår lyden til og går i fuld skærm.</p>
+  </div>
 </body>
 </html>
