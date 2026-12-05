@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storskærm · The Great Christmas Party Game</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/screen.js"></script>
+</head>
+<body class="screen-body">
+  <main class="screen">
+    <header class="screen-head">
+      <h1 class="screen-title">The Great Christmas Party Game</h1>
+      <section class="join-box" aria-label="Sådan kommer du med">
+        <p class="join-step">Gå ind på <strong id="join-url"></strong></p>
+        <p class="join-step">og skriv koden</p>
+        <p class="game-code" id="game-code" aria-live="polite">····</p>
+      </section>
+    </header>
+
+    <ol class="lineup" id="lineup" aria-label="Karakterer"></ol>
+
+    <footer class="screen-foot">
+      <p class="status" id="status" aria-live="polite">Opretter spillet …</p>
+      <button class="text-button" id="new-game">Nyt spil</button>
+    </footer>
+  </main>
+</body>
+</html>

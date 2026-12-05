@@ -1,0 +1,340 @@
+/* The Great Christmas Party Game
+   Palette: a pine-green winter night, tinsel gold for anything that is "yours" or live,
+   cranberry for what is taken. Bowlby One is the poster/sticker voice, Bricolage Grotesque reads. */
+
+:root {
+  --pine: #0e2a22;
+  --pine-2: #163d31;
+  --pine-3: #21503f;
+  --gold: #e8b547;
+  --gold-deep: #a97a1f;
+  --cranberry: #c2263b;
+  --snow: #fbf7ee;
+  --frost: #a9cdbf;
+
+  --display: "Bowlby One", "Arial Black", system-ui, sans-serif;
+  --body: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: radial-gradient(120% 70% at 50% 0%, var(--pine-3) 0%, var(--pine) 65%) fixed, var(--pine);
+  color: var(--snow);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+h1, p { margin: 0; }
+
+button { font: inherit; color: inherit; }
+
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* The gold name tag: used on every character, phone and screen alike. */
+.tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 5px 11px 3px;
+  border-radius: 6px;
+  background: var(--gold);
+  color: var(--pine);
+  font-family: var(--display);
+  font-size: 19px;
+  line-height: 1.1;
+  transform: rotate(-3deg);
+  box-shadow: 0 3px 0 var(--gold-deep);
+}
+
+/* ---------- Buttons ---------- */
+
+.primary, .secondary {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.primary {
+  border: 0;
+  background: var(--gold);
+  color: var(--pine);
+  box-shadow: 0 4px 0 var(--gold-deep);
+}
+.primary:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--gold-deep); }
+.primary:disabled { opacity: .7; }
+
+.secondary {
+  border: 2px solid var(--frost);
+  background: transparent;
+}
+
+.text-button {
+  border: 0;
+  background: none;
+  padding: 8px 0;
+  color: var(--frost);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* ---------- Phone ---------- */
+
+.join {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: max(20px, env(safe-area-inset-top)) 16px 40px;
+}
+
+.game-name {
+  margin-bottom: 6px;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.join h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(32px, 9.5vw, 42px);
+  line-height: 1.02;
+  margin-bottom: 8px;
+}
+
+.join .lede {
+  max-width: 34ch;
+  margin-bottom: 22px;
+  color: var(--frost);
+}
+
+.code-form { display: grid; gap: 14px; }
+
+.code-input {
+  width: 100%;
+  padding: 14px 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--snow);
+  color: var(--pine);
+  font-family: var(--display);
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: .18em;
+  text-indent: .18em;
+  text-align: center;
+}
+.code-input::placeholder { color: #cfc9b8; }
+
+.form-error { color: #ff9aa8; font-weight: 600; }
+
+.roster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.card {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--pine-2);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 10%;
+}
+.card:not(.taken):active { transform: scale(.97); }
+.card.claiming { box-shadow: 0 0 0 4px var(--gold); }
+
+.card.taken { cursor: default; }
+.card.taken img { filter: grayscale(1) brightness(.4); }
+.card.taken .tag { background: var(--frost); box-shadow: none; opacity: .8; }
+
+.stamp {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  padding: 2px 12px;
+  border: 3px solid var(--cranberry);
+  border-radius: 6px;
+  color: #ff6b7f;
+  font-family: var(--display);
+  font-size: 22px;
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+
+/* Chosen: your character, big. */
+.chosen { text-align: center; }
+.chosen .lede { margin-left: auto; margin-right: auto; }
+
+.portrait {
+  position: relative;
+  width: min(74vw, 340px);
+  aspect-ratio: 3 / 4;
+  margin: 18px auto 26px;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 0 0 4px var(--gold), 0 24px 60px rgba(0, 0, 0, .45);
+  animation: chosen-in .45s cubic-bezier(.2, .9, .3, 1.3);
+}
+.portrait img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; display: block; }
+.portrait .tag { left: 50%; bottom: 14px; font-size: 24px; transform: translateX(-50%) rotate(-3deg); }
+
+@keyframes chosen-in {
+  from { transform: scale(.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  max-width: 488px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--cranberry);
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+}
+
+/* ---------- Big screen ---------- */
+
+.screen-body { overflow: hidden; }
+
+.screen {
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 3.5vh;
+  padding: 4.5vh 4vw 3vh;
+}
+
+.screen-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4vw;
+}
+
+/* The title is the poster: snow letters with a cranberry offset print. */
+.screen-title {
+  max-width: 12ch;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(36px, 5.6vw, 120px);
+  line-height: .95;
+  color: var(--snow);
+  text-shadow: .055em .055em 0 var(--cranberry);
+}
+
+.join-box {
+  flex: none;
+  padding: 2.2vh 2.4vw 1.6vh;
+  border-radius: 18px;
+  background: var(--snow);
+  color: var(--pine);
+  text-align: center;
+  transform: rotate(1.5deg);
+  box-shadow: 0 1vh 0 var(--gold-deep), 0 3vh 6vh rgba(0, 0, 0, .35);
+}
+
+.join-step { font-size: clamp(14px, 1.35vw, 28px); font-weight: 600; }
+.join-step strong {
+  display: block;
+  margin: .2vh 0 .8vh;
+  font-size: 1.35em;
+  font-weight: 700;
+}
+
+.game-code {
+  font-family: var(--display);
+  font-size: clamp(56px, 9vw, 200px);
+  line-height: 1;
+  letter-spacing: .12em;
+  margin: .4vh 0 0 .12em;
+  color: var(--pine);
+}
+
+.lineup {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.5vw;
+  min-height: 0;
+}
+
+.slot {
+  position: relative;
+  min-height: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--pine-2);
+}
+
+/* Blurred and dark until someone picks the character. */
+.slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 10%;
+  filter: grayscale(1) brightness(.45) blur(5px);
+  opacity: .7;
+  transition: filter .9s ease, opacity .9s ease;
+}
+.slot.claimed { box-shadow: 0 0 0 4px var(--gold); }
+.slot.claimed img { filter: none; opacity: 1; }
+
+.slot .tag { left: 1vw; bottom: 1.4vh; font-size: clamp(16px, 1.8vw, 40px); }
+.slot:not(.claimed) .tag { background: var(--pine-3); color: var(--frost); box-shadow: none; }
+
+.slot.reveal { animation: reveal .9s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes reveal {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.05); box-shadow: 0 0 0 6px var(--gold), 0 0 80px rgba(232, 181, 71, .7); }
+  100% { transform: scale(1); }
+}
+
+.screen-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.status {
+  font-family: var(--display);
+  font-size: clamp(20px, 2.4vw, 52px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
