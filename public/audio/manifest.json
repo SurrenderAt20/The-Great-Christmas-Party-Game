@@ -1,22 +1,51 @@
 {
+  "dyr": [
+    "elefant.mp3",
+    "hane.mp3",
+    "hund.mp3",
+    "ko.mp3",
+    "ugle.mp3"
+  ],
   "effekter": [
-    "applaus.m4a",
-    "forkert.m4a"
+    "buh.mp3",
+    "forkert.mp3",
+    "jubel.mp3",
+    "magi.mp3"
   ],
   "joni": [
-    "klar.m4a"
+    "hent-Lasse-en-beer.mp3",
+    "husk-at-skaale.mp3",
+    "King-of-Tokyo.mp3",
+    "klar.m4a",
+    "Niklas-NFL.mp3",
+    "Start-soon.mp3"
   ],
   "kasper": [
-    "klar.m4a"
+    "dykke-Ludvig.mp3",
+    "Finland.mp3",
+    "forklare-det-igen.mp3",
+    "hent-beer-til-mig-ogsaa-Joni.mp3",
+    "klar.m4a",
+    "vil-skaale-i-en-snaps.mp3"
   ],
   "lasse": [
     "klar.m4a"
   ],
   "ludvig": [
-    "klar.m4a"
+    "Joni-hent-mig-en-beer.mp3",
+    "klar.m4a",
+    "Ludvig-er-bedst.mp3",
+    "sild-Kaspers-navle.mp3",
+    "sild-til-natmad.mp3",
+    "vil-godt-have-sild.mp3"
   ],
   "niklas": [
-    "klar.m4a"
+    "dum-hund.mp3",
+    "jeg-skal-se-NFL.mp3",
+    "klar.m4a",
+    "Teis-pay-attention.mp3",
+    "vil-saa-godt-se-NFL.mp3",
+    "vinde.mp3"
   ],
   "teis": [
     "klar.m4a"

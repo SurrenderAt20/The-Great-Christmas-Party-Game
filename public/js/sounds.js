@@ -15,9 +15,16 @@ export const soundUrl = (path) => `audio/${path}`;
 
 export const MUSIC_GROUP = "musik";
 
-// Readable button label from a file name: "god-dag_alle.mp3" -> "god dag alle".
+// Readable button label from a file name: "husk-at-skaale.mp3" -> "Husk at skåle".
+// File names stay plain ASCII, so "aa" stands for "å" (the old Danish spelling).
 export function labelFor(file) {
-  return file.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ");
+  const text = file
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[-_]+/g, " ")
+    .replace(/aa/g, "å")
+    .replace(/Aa/g, "Å")
+    .trim();
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 // The line a character says when they join, if there is one: any file named "klar.*".

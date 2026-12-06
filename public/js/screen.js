@@ -3,6 +3,7 @@ import { db, signIn, describeError } from "./firebase.js?v=2";
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
 import { loadSounds, soundUrl, joinLineFor } from "./sounds.js?v=2";
+import { teamList, playingTeams, formatLabel } from "./teams.js?v=2";
 import {
   ref,
   get,
@@ -14,6 +15,7 @@ import {
 const CODE_KEY = "tgcpg.screenCode";
 const screenEl = document.querySelector(".screen");
 const lineup = document.getElementById("lineup");
+const teamsEl = document.getElementById("teams");
 const stage = document.getElementById("stage");
 const scoreboard = document.getElementById("scoreboard");
 const codeEl = document.getElementById("game-code");
@@ -26,9 +28,7 @@ const startEl = document.getElementById("start");
 
 let uid = null;
 let listeners = [];
-let players = {};
-let scores = {};
-let gameState = LOBBY_STATE;
+let game = {};
 let claimed = new Set();
 let sounds = {};
 
@@ -49,7 +49,7 @@ async function start() {
 }
 
 newGameBtn.addEventListener("click", async () => {
-  if (!confirm("Start et nyt spil med en ny kode? Alle skal skrive den nye kode igen.")) return;
+  if (!confirm("Lav en ny spilkode? Alle skal skrive den nye kode igen.")) return;
   newGameBtn.disabled = true;
   try {
     showGame(await createGame());
@@ -86,43 +86,41 @@ function showGame(code) {
   codeChip.textContent = `Spilkode ${code}`;
   listeners.forEach((off) => off());
   claimed = new Set();
-  players = {};
-  scores = {};
+  game = {};
   stopMusic();
 
-  const path = (p) => ref(db, `games/${code}/${p}`);
   const onError = (err) => (statusEl.textContent = describeError(err));
-  let firstPlayers = true;
-  let firstSound = true;
+  let first = true;
+  let lastSoundId = null;
   listeners = [
-    onValue(path("players"), (snap) => {
-      players = snap.val() || {};
-      updateLineup(!firstPlayers);
-      firstPlayers = false;
-      render();
-    }, onError),
-    onValue(path("scores"), (snap) => {
-      scores = snap.val() || {};
-      render();
-    }, onError),
-    onValue(path("state"), (snap) => {
-      gameState = { ...LOBBY_STATE, ...(snap.val() || {}) };
-      render();
-    }, onError),
-    // A sound the admin sends is played once. The one already there when the screen opens is skipped.
-    onValue(path("sound"), (snap) => {
-      const sound = snap.val();
-      if (!firstSound && sound?.path) playSound(sound.path);
-      firstSound = false;
-    }, onError),
-    onValue(path("music"), (snap) => playMusic(snap.val()?.path || null), onError),
+    onValue(
+      ref(db, `games/${code}`),
+      async (snap) => {
+        game = snap.val() || {};
+        // The admin deleted this game: start a fresh one.
+        if (!game.meta) return showGame(await createGame());
+        updateLineup(!first);
+        render();
+        playMusic(game.music?.path || null);
+        // A sound the admin sends is played once. The one already there when the screen opens is skipped.
+        const sound = game.sound;
+        if (sound?.id !== lastSoundId) {
+          if (!first && sound?.path) playSound(sound.path);
+          lastSoundId = sound?.id ?? null;
+        }
+        first = false;
+      },
+      onError,
+    ),
   ];
 }
 
 // ---------- Views ----------
 
+const players = () => game.players || {};
+
 function render() {
-  const s = gameState;
+  const s = { ...LOBBY_STATE, ...(game.state || {}) };
   const view = s.phase === "lobby" ? "lobby" : s.showScores ? "scores" : "step";
   screenEl.dataset.view = view;
   lineup.hidden = view !== "lobby";
@@ -130,38 +128,73 @@ function render() {
   scoreboard.hidden = view !== "scores";
   pauseEl.hidden = !s.paused;
 
-  const n = Object.keys(players).length;
+  const teams = teamList(game.teams, game.teamOf, players());
+  renderLobbyTeams(view === "lobby" ? teams : []);
+
+  const n = Object.keys(players()).length;
   if (view === "lobby") {
+    const format = formatLabel(teams.filter((t) => t.members.length));
     statusEl.textContent =
-      n === 0 ? "Ingen er med endnu." : n === CHARACTERS.length ? "Alle seks er med." : `${n} af ${CHARACTERS.length} er med.`;
+      n === 0
+        ? "Ingen er med endnu."
+        : `${n === CHARACTERS.length ? "Alle seks er med." : `${n} af ${CHARACTERS.length} er med.`}${
+            format ? ` Der spilles ${format}.` : ""
+          }`;
   } else {
     statusEl.textContent = `Del ${s.step + 1} af ${DREJEBOG.length}`;
   }
-  if (view === "step") renderStep();
+  if (view === "step") renderStep(s);
   if (view === "scores") renderScores();
 }
 
-function renderStep() {
-  const step = DREJEBOG[gameState.step] || DREJEBOG[0];
+// Lobby: the teams people can join, with who is on them so far.
+function renderLobbyTeams(teams) {
+  teamsEl.hidden = !teams.length;
+  teamsEl.innerHTML = teams
+    .map(
+      (t) => `
+      <li class="team-chip" style="--team:${t.color}">
+        <span class="team-icon" aria-hidden="true">${t.icon}</span>
+        <span class="team-chip-name">${t.name}</span>
+        <span class="team-chip-faces">${t.members.map((id) => `<img src="${imageFor(id)}" alt="">`).join("")}</span>
+        <span class="team-chip-count">${t.members.length}/${t.max}</span>
+      </li>`,
+    )
+    .join("");
+
+  // A coloured strip with the team on each player's portrait.
+  for (const c of CHARACTERS) {
+    const badge = lineup.querySelector(`[data-id="${c.id}"] .team-badge`);
+    const team = teams.find((t) => t.members.includes(c.id));
+    badge.hidden = !team;
+    if (team) {
+      badge.textContent = `${team.icon} ${team.name}`;
+      badge.style.setProperty("--team", team.color);
+    }
+  }
+}
+
+function renderStep(s) {
+  const step = DREJEBOG[s.step] || DREJEBOG[0];
   stage.innerHTML = `
     <h2 class="stage-title">${step.title}</h2>
     ${step.text ? `<p class="stage-text">${step.text}</p>` : ""}
-    ${step.answer && gameState.reveal ? `<p class="stage-answer">${step.answer}</p>` : ""}`;
+    ${step.answer && s.reveal ? `<p class="stage-answer">${step.answer}</p>` : ""}`;
 }
 
 function renderScores() {
-  const joined = CHARACTERS.filter((c) => players[c.id]);
-  const list = (joined.length ? joined : CHARACTERS)
-    .map((c) => ({ ...c, points: scores[c.id] || 0 }))
+  const scores = game.scores || {};
+  const list = playingTeams(game.teams, game.teamOf, players())
+    .map((t) => ({ ...t, points: scores[t.id] || 0 }))
     .sort((a, b) => b.points - a.points);
   scoreboard.innerHTML = list
     .map(
-      (c, i) => `
-      <li class="score-row${i === 0 && c.points > 0 ? " leader" : ""}">
+      (t, i) => `
+      <li class="score-row${i === 0 && t.points > 0 ? " leader" : ""}" style="--team:${t.color}">
         <span class="score-rank">${i + 1}</span>
-        <img src="${imageFor(c.id)}" alt="">
-        <span class="score-name">${c.name}</span>
-        <span class="score-points">${c.points} <small>point</small></span>
+        <span class="score-faces">${t.members.map((id) => `<img src="${imageFor(id)}" alt="">`).join("")}</span>
+        <span class="score-name">${t.icon ? `${t.icon} ` : ""}${t.name}</span>
+        <span class="score-points">${t.points} <small>point</small></span>
       </li>`,
     )
     .join("");
@@ -172,13 +205,14 @@ function buildLineup() {
     (c) => `
       <li class="slot" data-id="${c.id}">
         <img src="${imageFor(c.id)}" alt="">
+        <span class="team-badge" hidden></span>
         <span class="tag">${c.name}</span>
       </li>`,
   ).join("");
 }
 
 function updateLineup(celebrate) {
-  const now = new Set(Object.keys(players));
+  const now = new Set(Object.keys(players()));
   for (const c of CHARACTERS) {
     const slot = lineup.querySelector(`[data-id="${c.id}"]`);
     const isIn = now.has(c.id);

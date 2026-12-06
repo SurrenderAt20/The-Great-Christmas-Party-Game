@@ -1,7 +1,8 @@
-// Phone page: enter the game code from the big screen, then pick one of the six characters.
+// Phone page: enter the game code, pick one of the six characters, then join a team.
 import { db, signIn, describeError } from "./firebase.js?v=2";
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { LOBBY_STATE } from "./drejebog.js?v=2";
+import { teamList, playingTeams, namesList } from "./teams.js?v=2";
 import {
   ref,
   get,
@@ -18,9 +19,7 @@ const CODE_KEY = "tgcpg.gameCode";
 
 let uid = null;
 let code = null;
-let players = {};
-let gameState = LOBBY_STATE;
-let scores = {};
+let game = {};
 let busy = false;
 let listeners = [];
 let presenceFor = null;
@@ -44,9 +43,11 @@ async function start() {
 function renderCodeEntry(message = "", value = "") {
   app.className = "join";
   app.innerHTML = `
-    <p class="game-name">The Great Christmas Party Game</p>
-    <h1>Skriv spilkoden</h1>
-    <p class="lede">Koden står på storskærmen.</p>
+    <header class="page-head">
+      <p class="game-name">The Great Christmas Party Game</p>
+      <h1>Skriv spilkoden</h1>
+      <p class="lede">Koden står på storskærmen.</p>
+    </header>
     <form class="code-form" novalidate>
       <label class="visually-hidden" for="code">Spilkode</label>
       <input id="code" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="4"
@@ -61,16 +62,16 @@ function renderCodeEntry(message = "", value = "") {
   });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const value = input.value.trim();
-    if (!/^\d{4}$/.test(value)) return renderCodeEntry("Koden er fire cifre.", value);
+    const entered = input.value.trim();
+    if (!/^\d{4}$/.test(entered)) return renderCodeEntry("Koden er fire cifre.", entered);
     const button = form.querySelector("button");
     button.disabled = true;
     button.textContent = "Finder spillet …";
     try {
-      if (await gameExists(value)) enterGame(value);
-      else renderCodeEntry(`Der findes intet spil med koden ${value}. Tjek koden på storskærmen.`, value);
+      if (await gameExists(entered)) enterGame(entered);
+      else renderCodeEntry(`Der findes intet spil med koden ${entered}. Tjek koden på storskærmen.`, entered);
     } catch (err) {
-      renderCodeEntry(describeError(err), value);
+      renderCodeEntry(describeError(err), entered);
     }
   });
   input.focus();
@@ -85,36 +86,37 @@ function enterGame(value) {
   code = value;
   saveCode(value);
   listeners.forEach((off) => off());
-  const onError = (err) => showError(describeError(err));
   listeners = [
-    onValue(ref(db, `games/${code}/players`), (snap) => {
-      players = snap.val() || {};
-      render();
-    }, onError),
-    onValue(ref(db, `games/${code}/state`), (snap) => {
-      gameState = { ...LOBBY_STATE, ...(snap.val() || {}) };
-      render();
-    }, onError),
-    onValue(ref(db, `games/${code}/scores`), (snap) => {
-      scores = snap.val() || {};
-      render();
-    }, onError),
+    onValue(
+      ref(db, `games/${code}`),
+      (snap) => {
+        game = snap.val() || {};
+        // The admin deleted the game.
+        if (!game.meta) return leaveGame("Spillet er slut. Skriv koden fra storskærmen for at komme med igen.");
+        render();
+      },
+      (err) => showError(describeError(err)),
+    ),
   ];
 }
 
-function leaveGame() {
+function leaveGame(message = "") {
   listeners.forEach((off) => off());
   listeners = [];
   code = null;
-  players = {};
+  game = {};
+  presenceFor = null;
   saveCode(null);
-  renderCodeEntry();
+  renderCodeEntry(message);
 }
 
-// ---------- Step 2: pick a character ----------
+// ---------- Step 2 and 3: character and team ----------
+
+const players = () => game.players || {};
+const gameState = () => ({ ...LOBBY_STATE, ...(game.state || {}) });
 
 function mine() {
-  return CHARACTERS.find((c) => players[c.id]?.uid === uid);
+  return CHARACTERS.find((c) => players()[c.id]?.uid === uid);
 }
 
 function render() {
@@ -139,19 +141,21 @@ function trackPresence(me) {
 }
 
 function renderPicker() {
-  const free = CHARACTERS.filter((c) => !players[c.id]).length;
+  const free = CHARACTERS.filter((c) => !players()[c.id]).length;
   app.className = "join";
   app.innerHTML = `
-    <p class="game-name">Spil ${code}</p>
-    <h1>Vælg din karakter</h1>
-    <p class="lede">${
-      free === 0
-        ? "Alle seks karakterer er taget, så spillet er fuldt."
-        : "Tryk på den, du vil spille som. Hver karakter kan kun vælges af én."
-    }</p>
+    <header class="page-head">
+      <p class="game-name">Spil ${code}</p>
+      <h1>Vælg din karakter</h1>
+      <p class="lede">${
+        free === 0
+          ? "Alle seks karakterer er taget, så spillet er fuldt."
+          : "Tryk på den, du vil spille som. Hver karakter kan kun vælges af én."
+      }</p>
+    </header>
     <div class="roster">
       ${CHARACTERS.map((c) => {
-        const taken = Boolean(players[c.id]);
+        const taken = Boolean(players()[c.id]);
         return `
           <button class="card${taken ? " taken" : ""}" data-id="${c.id}" ${taken ? "disabled" : ""}
             aria-label="${taken ? `${c.name} er taget` : `Vælg ${c.name}`}">
@@ -165,37 +169,86 @@ function renderPicker() {
   app.querySelectorAll(".card:not(.taken)").forEach((btn) =>
     btn.addEventListener("click", () => claim(btn.dataset.id)),
   );
-  app.querySelector("#other-code").addEventListener("click", leaveGame);
+  app.querySelector("#other-code").addEventListener("click", () => leaveGame());
 }
 
 function renderChosen(me) {
-  app.className = "join chosen";
+  const s = gameState();
+  const teams = teamList(game.teams, game.teamOf, players());
+  const myTeam = teams.find((t) => t.members.includes(me.id));
+  const inLobby = s.phase === "lobby";
+
+  app.className = `join chosen${inLobby && teams.length ? " with-teams" : ""}`;
   app.innerHTML = `
-    <p class="game-name">Spil ${code}</p>
+    <header class="page-head">
+      <p class="game-name">Spil ${code}</p>
+    </header>
     <div class="portrait">
       <img src="${imageFor(me.id)}" alt="${me.name}">
       <span class="tag">${me.name}</span>
     </div>
-    ${chosenText(me)}`;
-  document.getElementById("switch")?.addEventListener("click", () => release(me));
+    ${inLobby ? lobbyText(me, teams, myTeam) : gameText(me, s)}`;
+
+  app.querySelector("#switch")?.addEventListener("click", () => release(me));
+  app.querySelectorAll("[data-team]").forEach((btn) =>
+    btn.addEventListener("click", () => joinTeam(me, btn.dataset.team)),
+  );
 }
 
-function chosenText(me) {
-  const points = scores[me.id] || 0;
-  if (gameState.phase === "lobby") {
+function lobbyText(me, teams, myTeam) {
+  if (!teams.length) {
     return `
       <h1>Du er ${me.name}</h1>
-      <p class="lede">Hold øje med storskærmen. Spillet starter, når alle er klar.</p>
+      <p class="lede">Holdene er ikke lavet endnu. Når de er klar, vælger du dit hold her.</p>
       <button class="secondary" id="switch">Skift karakter</button>`;
   }
-  if (gameState.paused) {
-    return `
-      <h1>Pause</h1>
-      <p class="lede">Spillet er sat på pause. Du har ${points} point.</p>`;
-  }
   return `
-    <h1>${points} point</h1>
-    <p class="lede">Spillet er i gang. Kig på storskærmen.</p>`;
+    <h1>${myTeam ? `Du er på ${escape(myTeam.name)}` : "Vælg dit hold"}</h1>
+    <p class="lede">${
+      myTeam ? "Du kan skifte hold, indtil spillet starter." : `Du er ${me.name}. Tryk på det hold, du vil være på.`
+    }</p>
+    <ul class="team-options">
+      ${teams
+        .map((t) => {
+          const isMine = myTeam?.id === t.id;
+          const full = !isMine && t.members.length >= t.max;
+          const others = t.members.filter((id) => id !== me.id);
+          return `
+            <li>
+              <button class="team-option${isMine ? " mine" : ""}" data-team="${t.id}" style="--team:${t.color}"
+                ${isMine || full ? "disabled" : ""} aria-pressed="${isMine}">
+                <span class="team-icon" aria-hidden="true">${t.icon}</span>
+                <span class="team-option-text">
+                  <span class="team-option-name">${escape(t.name)}</span>
+                  <span class="team-option-who">${
+                    others.length ? namesList(others) : isMine ? "Kun dig indtil videre" : "Ingen endnu"
+                  }</span>
+                </span>
+                <span class="team-option-count">${isMine ? "Dit hold" : full ? "Fuldt" : `${t.members.length} af ${t.max}`}</span>
+              </button>
+            </li>`;
+        })
+        .join("")}
+    </ul>
+    <button class="text-button" id="switch">Skift karakter</button>`;
+}
+
+function gameText(me, s) {
+  const team = playingTeams(game.teams, game.teamOf, players()).find((t) => t.members.includes(me.id));
+  const points = (team && game.scores?.[team.id]) || 0;
+  const mates = team ? team.members.filter((id) => id !== me.id) : [];
+  const teamLine = team
+    ? `<p class="team-line" style="--team:${team.color}">${
+        mates.length ? `${team.icon} ${escape(team.name)} med ${namesList(mates)}` : "Du spiller alene"
+      }</p>`
+    : "";
+  const we = mates.length ? "I" : "Du";
+  return `
+    <h1>${s.paused ? "Pause" : `${points} point`}</h1>
+    ${teamLine}
+    <p class="lede">${
+      s.paused ? `Spillet er sat på pause. ${we} har ${points} point.` : "Spillet er i gang. Kig på storskærmen."
+    }</p>`;
 }
 
 async function claim(id) {
@@ -207,8 +260,22 @@ async function claim(id) {
     // The database rules only allow this if nobody has the character yet.
     await set(ref(db, `games/${code}/players/${id}`), { uid, joinedAt: serverTimestamp() });
   } catch (err) {
-    toast(players[id] ? `${c.name} blev taget lige før dig. Vælg en anden.` : describeError(err));
+    toast(players()[id] ? `${c.name} blev taget lige før dig. Vælg en anden.` : describeError(err));
     render();
+  } finally {
+    busy = false;
+  }
+}
+
+async function joinTeam(me, teamId) {
+  if (busy) return;
+  const team = teamList(game.teams, game.teamOf, players()).find((t) => t.id === teamId);
+  if (!team || team.members.length >= team.max) return toast("Holdet er fuldt. Vælg et andet.");
+  busy = true;
+  try {
+    await set(ref(db, `games/${code}/teamOf/${me.id}`), teamId);
+  } catch (err) {
+    toast(describeError(err));
   } finally {
     busy = false;
   }
@@ -218,7 +285,9 @@ async function release(me) {
   if (busy) return;
   busy = true;
   try {
-    // Clear the connected mark first: the rules only allow it while you still own the character.
+    // Leave the team and clear the connected mark first: the rules only allow that while you
+    // still own the character.
+    await remove(ref(db, `games/${code}/teamOf/${me.id}`));
     await onDisconnect(ref(db, `games/${code}/presence/${me.id}`)).cancel();
     await remove(ref(db, `games/${code}/presence/${me.id}`));
     presenceFor = null;
@@ -235,9 +304,15 @@ async function release(me) {
 function showError(message) {
   app.className = "join";
   app.innerHTML = `
-    <p class="game-name">The Great Christmas Party Game</p>
-    <h1>Kan ikke komme ind</h1>
-    <p class="lede">${message}</p>`;
+    <header class="page-head">
+      <p class="game-name">The Great Christmas Party Game</p>
+      <h1>Kan ikke komme ind</h1>
+      <p class="lede">${message}</p>
+    </header>`;
+}
+
+function escape(s) {
+  return String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 }
 
 function readSavedCode() {
