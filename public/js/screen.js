@@ -5,6 +5,7 @@ import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
 import { loadSounds, soundUrl } from "./sounds.js?v=2";
 import { teamList, playingTeams, teamIdOf, formatLabel } from "./teams.js?v=2";
 import { rulesForStep } from "./regler.js?v=2";
+import { roundLabel } from "./runde.js?v=2";
 import { GUESSES, COUNTDOWN, isRight, pointsFor, progress } from "./kendis.js?v=2";
 import { GRACE_MS, rankPins, formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
@@ -283,6 +284,7 @@ function renderRules(s) {
           ${rules.points.map(([label, points]) => `<div><dt>${label}</dt><dd>${formatPoints(points)}</dd></div>`).join("")}
         </dl>
       </section>
+      <p class="rules-practice">${rules.practice}</p>
     </article>`;
 }
 
@@ -413,7 +415,7 @@ function renderKendis(step) {
   photo.classList.toggle("revealed", revealed);
   photo.classList.toggle("empty", !src);
 
-  stage.querySelector(".kendis-kicker").textContent = `Type ${k.index + 1} af ${k.total}`;
+  stage.querySelector(".kendis-kicker").textContent = roundLabel(k, "Type");
   const hint = stage.querySelector(".kendis-hint");
   hint.hidden = !k.hint;
   hint.textContent = k.hint || "";
@@ -449,7 +451,7 @@ function renderKendis(step) {
         return `<svg class="${cls}"><use href="#hjerte"/></svg>`;
       }).join("");
       const note = p.right
-        ? `<span class="team-note right">+${formatPoints(p.right.verdict.points)}</span>`
+        ? `<span class="team-note right${k.practice ? " void" : ""}">+${formatPoints(p.right.verdict.points)}</span>`
         : p.done
           ? '<span class="team-note">Ingen gæt tilbage</span>'
           : `<span class="guesses" aria-label="${p.left} gæt tilbage">${hearts}</span>`;
@@ -477,7 +479,11 @@ function renderKendis(step) {
     void worth.offsetWidth;
     worth.classList.add("tick");
   }
-  worth.lastElementChild.innerHTML = counting ? "Svaret<br>kommer om" : `point for et<br>rigtigt svar nu`;
+  worth.lastElementChild.innerHTML = counting
+    ? "Svaret<br>kommer om"
+    : k.practice
+      ? "point i en<br>rigtig runde"
+      : "point for et<br>rigtigt svar nu";
   const name = photo.querySelector(".kendis-name");
   name.hidden = !revealed;
   if (revealed) name.textContent = k.reveal?.name || "";
@@ -486,7 +492,9 @@ function renderKendis(step) {
     ? `Det var ${k.reveal?.name || ""}`
     : counting
       ? `Svaret kommer om ${k.countdown}`
-      : `Et rigtigt svar nu giver ${formatPoints(pointsFor(k.clue))} point`;
+      : k.practice
+        ? `Prøverunde: et rigtigt svar nu ville give ${formatPoints(pointsFor(k.clue))} point, men tæller ikke`
+        : `Et rigtigt svar nu giver ${formatPoints(pointsFor(k.clue))} point`;
 }
 
 // Long clues: shrink the text a step at a time until all of them fit.
@@ -520,7 +528,7 @@ async function judge() {
       const ok = !right && isRight(list[n].text, secret);
       const points = ok ? pointsFor(list[n].clue) : 0;
       changes[`verdicts/${id}`] = ok ? { ok, points, as: secret.name } : { ok: false, points: 0 };
-      if (points) changes[`scores/${team}`] = increment(points);
+      if (points && !k.practice) changes[`scores/${team}`] = increment(points);
       right ||= ok;
     }
   }
@@ -558,10 +566,14 @@ setInterval(() => {
       "kendis/clues": clues,
       "kendis/clue": Math.max(1, clues.length),
       "kendis/reveal": { name: secret.name, image: secret.image },
-      [`news/${k.key}`]: {
-        at: serverTimestamp(),
-        lines: kendisNews(secret.name, teams, game.guesses?.[k.key], game.verdicts?.[k.key]),
-      },
+      ...(k.practice
+        ? {}
+        : {
+            [`news/${k.key}`]: {
+              at: serverTimestamp(),
+              lines: kendisNews(secret.name, teams, game.guesses?.[k.key], game.verdicts?.[k.key]),
+            },
+          }),
     }).catch(() => {});
   }
 }, 1000);
@@ -615,7 +627,7 @@ function renderSted(step) {
   if (st.image && photo.getAttribute("src") !== st.image) photo.src = st.image;
   photo.hidden = revealed;
   stage.querySelector(".sted-map").hidden = !revealed;
-  stage.querySelector(".kendis-kicker").textContent = `Destination ${st.index + 1} af ${st.total}`;
+  stage.querySelector(".kendis-kicker").textContent = roundLabel(st, "Destination");
 
   stage.querySelector(".sted-reveal").hidden = !revealed || !st.reveal?.note;
   // The name goes on top of the map, not on the answer pin, so it never covers anyone's pin.
@@ -662,11 +674,11 @@ function renderSted(step) {
           <img src="${imageFor(c.id)}" alt="">
           <span class="sted-player-name">${c.name}</span>
           <span class="sted-player-note">${r ? formatKm(r.km) : "Ingen nål"}</span>
-          <span class="sted-points">${r?.points ? `+${r.points}` : ""}</span>
+          <span class="sted-points${st.practice ? " void" : ""}">${r?.points ? `+${r.points}` : ""}</span>
         </li>`,
     )
     .join("");
-  statusEl.textContent = `Det var ${st.reveal?.name || ""}`;
+  statusEl.textContent = `Det var ${st.reveal?.name || ""}${st.practice ? ". Prøverunden giver ingen point" : ""}`;
   showPlaceMap(st, pins, color);
 }
 
@@ -726,7 +738,7 @@ async function finishSted() {
   for (const r of ranked) {
     results[r.id] = { km: r.km, rank: r.rank, points: r.points };
     const team = teamIdOf(r.id, game.teams, game.teamOf, players());
-    if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
+    if (team && r.points && !st.practice) perTeam[team] = (perTeam[team] || 0) + r.points;
   }
   const changes = {
     "sted/status": "revealed",
@@ -734,8 +746,8 @@ async function finishSted() {
     "sted/remaining": null,
     "sted/results": results,
     "sted/reveal": { name: placeSecret.name, note: placeSecret.note || "", lat: placeSecret.lat, lng: placeSecret.lng },
-    [`news/${st.key}`]: { at: serverTimestamp(), lines: stedNews(placeSecret.name, ranked, Object.keys(players())) },
   };
+  if (!st.practice) changes[`news/${st.key}`] = { at: serverTimestamp(), lines: stedNews(placeSecret.name, ranked, Object.keys(players())) };
   for (const [team, points] of Object.entries(perTeam)) changes[`scores/${team}`] = increment(points);
   try {
     await update(ref(db, `games/${gameCode}`), changes);
@@ -783,7 +795,7 @@ function renderForbind(step) {
     stage.querySelector(".fb-board").addEventListener("load", drawBoardAnswer, true);
   }
   const revealed = fb.status === "revealed";
-  stage.querySelector(".kendis-kicker").textContent = `Bræt ${fb.index + 1} af ${fb.total}`;
+  stage.querySelector(".kendis-kicker").textContent = roundLabel(fb, "Bræt");
   stage.querySelector(".kendis-title").textContent = fb.title || step.title;
   const timer = stage.querySelector(".sted-timer");
   timer.hidden = fb.status !== "countdown";
@@ -821,11 +833,11 @@ function renderForbind(step) {
           <img src="${imageFor(c.id)}" alt="">
           <span class="sted-player-name">${c.name}</span>
           <span class="sted-player-note">${r ? `${r.correct} af ${r.total}` : "Ikke færdig"}</span>
-          <span class="sted-points">${r?.points ? `+${formatPoints(r.points)}` : ""}</span>
+          <span class="sted-points${fb.practice ? " void" : ""}">${r?.points ? `+${formatPoints(r.points)}` : ""}</span>
         </li>`,
     )
     .join("");
-  statusEl.textContent = "Sådan hænger det sammen";
+  statusEl.textContent = fb.practice ? "Sådan hænger det sammen. Prøverunden giver ingen point" : "Sådan hænger det sammen";
   drawBoardAnswer();
 }
 
@@ -873,15 +885,15 @@ setInterval(async () => {
     const r = score(sent.pairs, boardSecret.answer);
     results[id] = r;
     const team = teamIdOf(id, game.teams, game.teamOf, players());
-    if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
+    if (team && r.points && !fb.practice) perTeam[team] = (perTeam[team] || 0) + r.points;
   }
   const changes = {
     "forbind/status": "revealed",
     "forbind/countdown": 0,
     "forbind/results": results,
     "forbind/reveal": { pairs: boardSecret.answer },
-    [`news/${fb.key}`]: { at: serverTimestamp(), lines: forbindNews(fb.title || "brættet", results) },
   };
+  if (!fb.practice) changes[`news/${fb.key}`] = { at: serverTimestamp(), lines: forbindNews(fb.title || "brættet", results) };
   for (const [team, points] of Object.entries(perTeam)) changes[`scores/${team}`] = increment(points);
   try {
     await update(ref(db, `games/${gameCode}`), changes);

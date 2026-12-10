@@ -12,6 +12,13 @@ Browser party game for the julefrokost, hosted on Firebase (https://the-great-ch
 
 Put audio files in `public/audio/<group>/`. A folder named after a character (`kasper`, `lasse` …) holds that person's lines; Lasse is the game master, not a player. When someone joins, the big screen plays `skud/pistolskud.mp3`. `musik/` is background music. Any other folder becomes a group on the soundboard. `audio/manifest.json` is rebuilt on every deploy.
 
+## Practice rounds
+
+Every chapter starts with a practice round. In each content list (kendisser, steder, forbind)
+the first item has `"practice": true`. It plays like any other round and shows the points it
+would have given, but nothing is added to the scores and it gets no news. The real rounds are
+numbered without it ("Prøverunde", then "Type 1 af 2"). See `public/js/runde.js`.
+
 ## Kender du typen (Kapitel 1)
 
 The people, clues and answers are kept out of this public repo. They live in Firebase under

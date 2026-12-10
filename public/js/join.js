@@ -4,6 +4,7 @@ import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
 import { teamList, playingTeams, soloTeamId, namesList, nameOf } from "./teams.js?v=2";
 import { GUESSES, pointsFor, clueLabel, progress } from "./kendis.js?v=2";
+import { roundLabel, NOT_COUNTED } from "./runde.js?v=2";
 import { formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
 import { boardHtml, drawStrings, formatPoints } from "./forbind.js?v=2";
@@ -328,7 +329,7 @@ function renderKendis(me, step) {
   const we = team && team.members.length > 1 ? "I" : "Du";
   const our = we === "I" ? "jeres" : "dine";
 
-  app.querySelector("#k-where").textContent = `Spil ${code}, type ${k.index + 1} af ${k.total}`;
+  app.querySelector("#k-where").textContent = `Spil ${code}, ${roundLabel(k, "type").toLowerCase()}`;
   const hintEl = app.querySelector("#k-hint");
   hintEl.hidden = !k.hint;
   hintEl.textContent = k.hint || "";
@@ -347,7 +348,9 @@ function renderKendis(me, step) {
         </li>`,
       )
       .join("")
-      : '<li class="phone-clue no-clue"><p>Ingen ledetråde endnu. Gæt ud fra billedet på storskærmen og få 3 point.</p></li>';
+      : `<li class="phone-clue no-clue"><p>Ingen ledetråde endnu. Gæt ud fra billedet på storskærmen${
+          k.practice ? ". Det er en prøverunde, så den tæller ikke." : " og få 3 point."
+        }</p></li>`;
   }
 
   // What happens now.
@@ -357,7 +360,12 @@ function renderKendis(me, step) {
   const open = k.status === "open" && !s.paused;
   let status = "";
   if (k.status === "revealed") {
-    const got = p?.right ? `${we} gættede rigtigt og fik ${p.right.verdict.points} point.` : `${we} gættede ikke rigtigt denne gang.`;
+    const won = p?.right ? formatPoints(p.right.verdict.points) : "";
+    const got = !p?.right
+      ? `${we} gættede ikke rigtigt denne gang.`
+      : k.practice
+        ? `${we} gættede rigtigt. Det ville give ${won} point, ${NOT_COUNTED}.`
+        : `${we} gættede rigtigt og fik ${won} point.`;
     status = `
       ${k.reveal?.image ? `<img class="k-reveal-img" src="${escape(k.reveal.image)}" alt="">` : ""}
       <p class="k-big">Det var ${escape(k.reveal?.name || "")}</p>
@@ -365,7 +373,11 @@ function renderKendis(me, step) {
   } else if (p?.right) {
     status = `
       <p class="k-big right">Rigtigt!</p>
-      <p class="lede">Det er ${escape(p.right.verdict.as || p.right.text)}. ${we} får ${formatPoints(p.right.verdict.points)} point.</p>`;
+      <p class="lede">Det er ${escape(p.right.verdict.as || p.right.text)}. ${
+        k.practice
+          ? `Det ville give ${formatPoints(p.right.verdict.points)} point, ${NOT_COUNTED}.`
+          : `${we} får ${formatPoints(p.right.verdict.points)} point.`
+      }</p>`;
   } else if (k.status === "countdown") {
     status = `<p class="k-big">Svaret kommer om ${k.countdown}</p>`;
   } else if (s.paused) {
@@ -382,7 +394,9 @@ function renderKendis(me, step) {
   button.textContent = p?.pending ? "Tjekker gættet …" : "Gæt";
   if (p) {
     app.querySelector("#k-left").textContent =
-      `${p.left} gæt tilbage. Rigtigt nu giver ${formatPoints(pointsFor(k.clue))} point.`;
+      `${p.left} gæt tilbage. Rigtigt nu ${k.practice ? "ville give" : "giver"} ${formatPoints(pointsFor(k.clue))} point${
+        k.practice ? ", men prøverunden tæller ikke" : ""
+      }.`;
   }
 
   // Your team's guesses so far.
@@ -467,7 +481,7 @@ function renderSted(me, step) {
     openPlaceMap(me, st);
   }
 
-  app.querySelector("#s-where").textContent = `Spil ${code}, destination ${st.index + 1} af ${st.total}`;
+  app.querySelector("#s-where").textContent = `Spil ${code}, ${roundLabel(st, "destination").toLowerCase()}`;
   const thumb = app.querySelector("#s-thumb img");
   if (st.image && thumb.getAttribute("src") !== st.image) thumb.src = st.image;
   app.classList.toggle("revealed", st.status === "revealed");
@@ -482,7 +496,13 @@ function renderSted(me, step) {
       ${st.reveal?.note ? `<p class="lede">${escape(st.reveal.note)}</p>` : ""}
       <p class="lede">${
         r
-          ? `Du var ${formatKm(r.km)} væk. Plads ${r.rank}${r.points ? ` og ${r.points} point` : ", ingen point"}.`
+          ? `Du var ${formatKm(r.km)} væk. Plads ${r.rank}${
+              st.practice
+                ? `. Det ville give ${r.points} point, ${NOT_COUNTED}`
+                : r.points
+                  ? ` og ${r.points} point`
+                  : ", ingen point"
+            }.`
           : "Du nåede ikke at sætte en nål."
       }</p>`;
     showAnswerOnMap(me, st, mine);
@@ -619,7 +639,7 @@ function renderForbind(me, step) {
   const sent = game.links?.[fb.key]?.[me.id];
   const s = gameState();
   const total = fb.left?.length || 0;
-  app.querySelector("#f-where").textContent = `Spil ${code}, ${step.chapter ? `${step.chapter}, ` : ""}bræt ${fb.index + 1} af ${fb.total}`;
+  app.querySelector("#f-where").textContent = `Spil ${code}, ${step.chapter ? `${step.chapter}, ` : ""}${roundLabel(fb, "bræt").toLowerCase()}`;
   app.classList.toggle("revealed", fb.status === "revealed");
   app.classList.toggle("locked", !canLink());
 
@@ -628,7 +648,9 @@ function renderForbind(me, step) {
     const r = fb.results?.[me.id];
     status = r
       ? `<p class="k-big${r.correct === r.total ? " right" : ""}">${r.correct} af ${r.total} rigtige</p>
-         <p class="lede">Det giver ${formatPoints(r.points)} point. Grønne snore er rigtige, de gule streger er facit.</p>`
+         <p class="lede">${
+           fb.practice ? `Det ville give ${formatPoints(r.points)} point, ${NOT_COUNTED}.` : `Det giver ${formatPoints(r.points)} point.`
+         } Grønne snore er rigtige, de gule streger er facit.</p>`
       : `<p class="k-big">Du nåede ikke at trykke Tjek</p><p class="lede">De gule streger er facit.</p>`;
   } else if (fb.status === "countdown") {
     status = `<p class="k-big">Svaret kommer om ${fb.countdown}</p>`;

@@ -451,6 +451,19 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rules-points div { display: flex; align-items: baseline; justify-content: space-between; gap: 2vw; padding-top: 1.2vh; border-top: .25vh dotted var(--papir-skygge); }
 .rules-points div:first-child { padding-top: 0; border-top: 0; }
 .rules-points dt { font-size: 3vh; font-weight: 700; }
+.rules-practice {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 1.2vh 1.6vw .9vh;
+  background: var(--julerod);
+  color: var(--papir);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 3.6vh;
+  line-height: 1;
+  text-transform: uppercase;
+  transform: rotate(-1.5deg);
+}
 .rules-points dd { margin: 0; font-family: var(--display); font-weight: 900; font-size: 7vh; line-height: .85; color: var(--julerod); }
 
 /* The name of the place, pinned to the top of the map. */
@@ -491,6 +504,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sted-player.placed .sted-player-note { color: var(--gran); }
 .sted-rank { font-family: var(--display); font-weight: 900; font-size: 4vh; color: var(--julerod); text-align: center; }
 .sted-points { min-width: 2ch; font-family: var(--display); font-weight: 900; font-size: 4.4vh; color: var(--gran); text-align: right; }
+/* Practice rounds: the points they would have given, crossed out. */
+.void { text-decoration: line-through; text-decoration-thickness: .12em; opacity: .55; }
 
 /* Pins on the map: a face for a player, a red dot with the name for the answer. */
 .pin {

@@ -10,6 +10,7 @@ import {
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE, sections } from "./drejebog.js?v=2";
 import { rulesForStep } from "./regler.js?v=2";
+import { numbering, roundLabel, roundName } from "./runde.js?v=2";
 import { loadSounds, labelFor, MUSIC_GROUP } from "./sounds.js?v=2";
 import { teamColor, teamList, playingTeams, teamIdOf, soloTeamId, nextFreeTeamId, nameOf, formatLabel, TEAM_IDS } from "./teams.js?v=2";
 import { GUESSES, COUNTDOWN, pointsFor, clueLabel, progress } from "./kendis.js?v=2";
@@ -405,8 +406,8 @@ function kendisControls() {
   if (!k) {
     return `
       <div class="kendis-admin">
-        <p class="phase-detail">Type 1 af ${kendisser.length}: <strong>${escape(kendisser[0].name)}</strong></p>
-        <button class="primary big" data-action="kendis-start" data-id="0">Start type 1</button>
+        <p class="phase-detail">${roundLabel({ ...numbering(kendisser, 0), index: 0 }, "Type")}: <strong>${escape(kendisser[0].name)}</strong></p>
+        <button class="primary big" data-action="kendis-start" data-id="0">Start ${roundName(kendisser, 0, "type")}</button>
       </div>`;
   }
 
@@ -437,8 +438,8 @@ function kendisControls() {
       <button class="secondary" data-action="kendis-reveal">Vis svaret nu</button>`;
   } else if (nextIndex < kendisser.length) {
     actions = `
-      <button class="primary big" data-action="kendis-start" data-id="${nextIndex}">Start type ${nextIndex + 1}</button>
-      <p class="small">Type ${nextIndex + 1} er ${escape(kendisser[nextIndex].name)}.</p>`;
+      <button class="primary big" data-action="kendis-start" data-id="${nextIndex}">Start ${roundName(kendisser, nextIndex, "type")}</button>
+      <p class="small">Næste er ${escape(kendisser[nextIndex].name)}.</p>`;
   } else {
     actions = '<p class="small">Det var den sidste type. Tryk Næste for at gå videre.</p>';
   }
@@ -473,7 +474,7 @@ function kendisControls() {
       <div class="kendis-answer">
         ${item.image ? `<img src="${escape(item.image)}" alt="">` : ""}
         <div>
-          <p class="small">Type ${k.index + 1} af ${kendisser.length}</p>
+          <p class="small">${roundLabel(k, "Type")}${k.practice ? ". Pointene tæller ikke" : ""}</p>
           <p class="kendis-answer-name">${escape(item.name || "")}</p>
           ${item.aliases?.length ? `<p class="small">Godtager også: ${item.aliases.map(escape).join(", ")}</p>` : ""}
           ${item.hint ? `<p class="small">Vises for alle: ${escape(item.hint)}</p>` : ""}
@@ -504,7 +505,7 @@ async function startKendis(index) {
     const undo = { [`guesses/${k.key}`]: null, [`verdicts/${k.key}`]: null };
     for (const [team, list] of Object.entries(game.verdicts?.[k.key] || {})) {
       const points = Object.values(list).reduce((sum, v) => sum + (v.ok ? v.points : 0), 0);
-      if (points) undo[`scores/${team}`] = increment(-points);
+      if (points && !k.practice) undo[`scores/${team}`] = increment(-points);
     }
     await update(ref(db, `games/${code}`), undo);
   }
@@ -518,7 +519,7 @@ async function startKendis(index) {
   await set(ref(db, `games/${code}/kendis`), {
     key,
     index,
-    total: kendisser.length,
+    ...numbering(kendisser, index),
     clue: 0, // the blurred picture first; the admin shows the clues one at a time
     clueCount: (item.clues || []).length,
     hint: item.hint || null,
@@ -545,8 +546,8 @@ function stedControls() {
   if (!st) {
     return `
       <div class="kendis-admin">
-        <p class="phase-detail">Destination 1 af ${steder.length}: <strong>${escape(steder[0].name)}</strong></p>
-        <button class="primary big" data-action="sted-start" data-id="0">Start destination 1</button>
+        <p class="phase-detail">${roundLabel({ ...numbering(steder, 0), index: 0 }, "Destination")}: <strong>${escape(steder[0].name)}</strong></p>
+        <button class="primary big" data-action="sted-start" data-id="0">Start ${roundName(steder, 0, "destination")}</button>
         <p class="small">Billedet kommer på storskærmen, og de ${SECONDS} sekunder starter med det samme.</p>
       </div>`;
   }
@@ -581,8 +582,8 @@ function stedControls() {
       <div class="admin-guesses"><ul>${rows}</ul></div>
       ${
         nextIndex < steder.length
-          ? `<button class="primary big" data-action="sted-start" data-id="${nextIndex}">Start destination ${nextIndex + 1}</button>
-             <p class="small">Destination ${nextIndex + 1} er ${escape(steder[nextIndex].name)}.</p>`
+          ? `<button class="primary big" data-action="sted-start" data-id="${nextIndex}">Start ${roundName(steder, nextIndex, "destination")}</button>
+             <p class="small">Næste er ${escape(steder[nextIndex].name)}.</p>`
           : '<p class="small">Det var den sidste destination. Tryk Næste for at gå videre.</p>'
       }`;
   }
@@ -591,7 +592,7 @@ function stedControls() {
       <div class="kendis-answer">
         ${item.image ? `<img src="${escape(item.image)}" alt="">` : ""}
         <div>
-          <p class="small">Destination ${st.index + 1} af ${steder.length}</p>
+          <p class="small">${roundLabel(st, "Destination")}${st.practice ? ". Pointene tæller ikke" : ""}</p>
           <p class="kendis-answer-name">${escape(item.name || "")}</p>
           ${item.note ? `<p class="small">${escape(item.note)}</p>` : ""}
         </div>
@@ -621,7 +622,7 @@ async function startSted(index) {
     const perTeam = {};
     for (const [id, r] of Object.entries(st.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
-      if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
+      if (team && r.points && !st.practice) perTeam[team] = (perTeam[team] || 0) + r.points;
     }
     for (const [team, points] of Object.entries(perTeam)) undo[`scores/${team}`] = increment(-points);
     await update(ref(db, `games/${code}`), undo);
@@ -631,7 +632,7 @@ async function startSted(index) {
   await set(ref(db, `games/${code}/sted`), {
     key,
     index,
-    total: steder.length,
+    ...numbering(steder, index),
     image: item.image || "",
     status: "open",
     endsAt: serverNow() + SECONDS * 1000,
@@ -654,8 +655,8 @@ function forbindControls() {
   if (!fb) {
     return `
       <div class="kendis-admin">
-        <p class="phase-detail">Bræt 1 af ${braetter.length}: <strong>${escape(braetter[0].title || "")}</strong></p>
-        <button class="primary big" data-action="forbind-start" data-id="0">Start bræt 1</button>
+        <p class="phase-detail">${roundLabel({ ...numbering(braetter, 0), index: 0 }, "Bræt")}: <strong>${escape(braetter[0].title || "")}</strong></p>
+        <button class="primary big" data-action="forbind-start" data-id="0">Start ${roundName(braetter, 0, "bræt")}</button>
         <p class="small">Kasserne kommer på storskærmen og telefonerne. Svaret vises, når alle har trykket Tjek.</p>
       </div>`;
   }
@@ -691,14 +692,14 @@ function forbindControls() {
       <div class="admin-guesses"><ul>${rows}</ul></div>
       ${
         nextIndex < braetter.length
-          ? `<button class="primary big" data-action="forbind-start" data-id="${nextIndex}">Start bræt ${nextIndex + 1}</button>
-             <p class="small">Bræt ${nextIndex + 1} er ${escape(braetter[nextIndex].title || "")}.</p>`
+          ? `<button class="primary big" data-action="forbind-start" data-id="${nextIndex}">Start ${roundName(braetter, nextIndex, "bræt")}</button>
+             <p class="small">Næste er ${escape(braetter[nextIndex].title || "")}.</p>`
           : '<p class="small">Det var det sidste bræt. Tryk Næste for at gå videre.</p>'
       }`;
   }
   return `
     <div class="kendis-admin">
-      <p class="small">Bræt ${fb.index + 1} af ${braetter.length}</p>
+      <p class="small">${roundLabel(fb, "Bræt")}${fb.practice ? ". Pointene tæller ikke" : ""}</p>
       <p class="kendis-answer-name">${escape(item.title || "")}</p>
       <ol class="fb-admin-pairs">
         ${item.pairs.map((p) => `<li><span>${fbLabel(p.left)}</span><span aria-hidden="true">til</span><span>${fbLabel(p.right)}</span></li>`).join("")}
@@ -718,7 +719,7 @@ async function startForbind(index) {
     const perTeam = {};
     for (const [id, r] of Object.entries(fb.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
-      if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
+      if (team && r.points && !fb.practice) perTeam[team] = (perTeam[team] || 0) + r.points;
     }
     for (const [team, points] of Object.entries(perTeam)) undo[`scores/${team}`] = increment(-points);
     await update(ref(db, `games/${code}`), undo);
@@ -732,7 +733,7 @@ async function startForbind(index) {
   await set(ref(db, `games/${code}/forbind`), {
     key,
     index,
-    total: braetter.length,
+    ...numbering(braetter, index),
     title: item.title || "",
     left: shuffle(pairs.map((p) => clean(p.left))),
     right: shuffle(pairs.map((p) => clean(p.right))),
@@ -1142,10 +1143,10 @@ async function act(action, { id, path, n, delta, step }) {
       const guess = game.guesses?.[k.key]?.[id]?.[n];
       if (!guess) return;
       const points = pointsFor(guess.clue);
-      if (!confirm(`Godkend "${guess.text}" som rigtigt? ${formatPoints(points)} point.`)) return;
+      if (!confirm(`Godkend "${guess.text}" som rigtigt? ${formatPoints(points)} point${k.practice ? ", men det er en prøverunde" : ""}.`)) return;
       return update(ref(db, `games/${code}`), {
         [`verdicts/${k.key}/${id}/${n}`]: { ok: true, points, as: kendisser[k.index].name, manual: true },
-        [`scores/${id}`]: increment(points),
+        ...(k.practice ? {} : { [`scores/${id}`]: increment(points) }),
       });
     }
     case "sound":

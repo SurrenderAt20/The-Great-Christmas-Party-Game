@@ -1,12 +1,15 @@
 // The rules board for each chapter. The big screen shows it as its own step right after the
 // chapter title, and the admin can bring it back at any time with "Vis reglerne".
 // The numbers come from the game code itself, so the board always matches how points are given.
+// Every board ends with the same line about the practice round (see runde.js).
 import { DREJEBOG } from "./drejebog.js?v=2";
 import { GUESSES, pointsFor } from "./kendis.js?v=2";
 import { SECONDS, LIMITS } from "./sted.js?v=2";
 import { POINTS_PER_STRING } from "./forbind.js?v=2";
 
 const km = (n) => `${n.toLocaleString("da-DK")} km`;
+
+const PRACTICE_NOTE = "Først en prøverunde. Den viser pointene, men de tæller ikke.";
 
 export const RULES = {
   kendis: {
@@ -60,5 +63,5 @@ export function rulesForStep(index) {
   const step = DREJEBOG[index];
   if (!step?.chapter) return null;
   const game = DREJEBOG.find((s) => s.chapter === step.chapter && RULES[s.type]);
-  return game ? { chapter: step.chapter, ...RULES[game.type] } : null;
+  return game ? { chapter: step.chapter, practice: PRACTICE_NOTE, ...RULES[game.type] } : null;
 }
