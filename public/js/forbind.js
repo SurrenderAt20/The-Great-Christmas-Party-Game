@@ -2,8 +2,9 @@
 // a string from each box on the left to the one it belongs with on the right, then presses Tjek.
 // When everyone is done the big screen counts down, draws the right strings and gives the points.
 //
-//   content/forbind                     = [{ title, pairs: [{ left: {text, image}, right: {text, image} }] }]   admin only
-//   secrets/<code>/forbind              = { key, answer: { leftId: rightId } }      admin and the big screen only
+//   content/forbind                     = [{ title, pairs: [{ left: {text, image, caption}, right: {text, image} }] }]   admin only
+//                                         caption: what is on a picture, shown on the big screen at the reveal
+//   secrets/<code>/forbind              = { key, answer: { leftId: rightId }, captions: { leftId: text } }   admin and the big screen only
 //   games/<code>/forbind                = { key, index, total, title, left, right, status, countdown, results, reveal }
 //   games/<code>/links/<key>/<character> = { pairs: { leftId: rightId }, at }       written once by that player
 //

@@ -842,15 +842,17 @@ function renderForbind(step) {
   labelGallery();
 }
 
-// The answer on a photo board: each photo gets the name it belongs with.
+// The answer on a photo board: each photo gets a label with what is on it ("Madrid: Edificio
+// Metrópolis"), or else the name it belongs with.
 function labelGallery() {
   const fb = game.forbind;
   if (fb?.status !== "revealed" || !fb.reveal?.pairs) return;
   stage.querySelectorAll(".fb-shot").forEach((shot) => {
     const caption = shot.querySelector("figcaption");
     const right = (fb.right || []).find((r) => r.id === fb.reveal.pairs[shot.dataset.id]);
-    caption.textContent = right?.text || "";
-    caption.hidden = !right;
+    const text = fb.reveal.captions?.[shot.dataset.id] || right?.text || "";
+    caption.textContent = text;
+    caption.hidden = !text;
   });
 }
 
@@ -904,7 +906,7 @@ setInterval(async () => {
     "forbind/status": "revealed",
     "forbind/countdown": 0,
     "forbind/results": results,
-    "forbind/reveal": { pairs: boardSecret.answer },
+    "forbind/reveal": { pairs: boardSecret.answer, captions: boardSecret.captions || null },
   };
   if (!fb.practice) changes[`news/${fb.key}`] = { at: serverTimestamp(), lines: forbindNews(fb.title || "brættet", results) };
   for (const [team, points] of Object.entries(perTeam)) changes[`scores/${team}`] = increment(points);

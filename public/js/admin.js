@@ -727,9 +727,12 @@ async function startForbind(index) {
   // New ids every time, and each column shuffled on its own.
   const pairs = item.pairs.map((p) => ({ left: { ...p.left, id: randomId() }, right: { ...p.right, id: randomId() } }));
   const answer = Object.fromEntries(pairs.map((p) => [p.left.id, p.right.id]));
+  // What is on each picture ("Madrid: Edificio Metrópolis"). It gives the answer away, so it waits
+  // in the secret with the answer until the reveal.
+  const captions = Object.fromEntries(pairs.filter((p) => p.left.caption).map((p) => [p.left.id, p.left.caption]));
   const clean = ({ id, text, image }) => ({ id, text: text || "", image: image || "" });
   const key = `${index}-${Date.now().toString(36)}`;
-  await set(ref(db, `secrets/${code}/forbind`), { key, answer });
+  await set(ref(db, `secrets/${code}/forbind`), { key, answer, captions });
   await set(ref(db, `games/${code}/forbind`), {
     key,
     index,
