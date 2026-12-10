@@ -684,7 +684,9 @@ function forbindControls() {
         ({ c, r }) => `
           <li class="admin-guess ${r?.points ? "right" : ""}">
             <span class="admin-guess-text">${c.name}</span>
-            <span class="admin-guess-meta">${r ? `${r.correct} af ${r.total} rigtige, ${formatPoints(r.points)} point` : "Trykkede ikke Tjek"}</span>
+            <span class="admin-guess-meta">${
+              r ? `${r.correct} af ${r.total} rigtige, ${formatPoints(r.points)} point${r.unsent ? " (ikke sendt)" : ""}` : "Ingen snore"
+            }</span>
           </li>`,
       )
       .join("");
@@ -715,7 +717,7 @@ async function startForbind(index) {
   const fb = game.forbind;
   if (fb && fb.index === index) {
     if (!confirm("Start brættet forfra? Svarene bliver slettet, og pointene fra det bliver trukket fra igen.")) return;
-    const undo = { [`links/${fb.key}`]: null };
+    const undo = { [`links/${fb.key}`]: null, [`drafts/${fb.key}`]: null };
     const perTeam = {};
     for (const [id, r] of Object.entries(fb.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
@@ -1108,7 +1110,7 @@ async function act(action, { id, path, n, delta, step }) {
     case "forbind-start":
       return startForbind(Number(id));
     case "forbind-force":
-      if (!confirm("Ikke alle har trykket Tjek. Vis svaret alligevel? De, der ikke er færdige, får 0 point.")) return;
+      if (!confirm("Ikke alle har trykket Tjek. Vis svaret alligevel? De snore, de har nået at trække, tæller med.")) return;
       return update(ref(db, `games/${code}/forbind`), { status: "countdown", countdown: FB_COUNTDOWN });
     case "sted-start":
       return startSted(Number(id));

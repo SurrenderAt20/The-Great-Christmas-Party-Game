@@ -638,6 +638,7 @@ function renderForbind(me, step) {
       </div>`;
     addZoomButtons();
     wireBoard();
+    if (Object.keys(saved).length) sendDraft();
     app.querySelector("#f-check").addEventListener("click", () => submitLinks(me));
   }
 
@@ -653,10 +654,10 @@ function renderForbind(me, step) {
     const r = fb.results?.[me.id];
     status = r
       ? `<p class="k-big${r.correct === r.total ? " right" : ""}">${r.correct} af ${r.total} rigtige</p>
-         <p class="lede">${
+         <p class="lede">${r.unsent ? "Du nåede ikke at trykke Tjek, men dine snore tæller. " : ""}${
            fb.practice ? `Det ville give ${formatPoints(r.points)} point, ${NOT_COUNTED}.` : `Det giver ${formatPoints(r.points)} point.`
          } Grønne snore er rigtige, de gule streger er facit.</p>`
-      : `<p class="k-big">Du nåede ikke at trykke Tjek</p><p class="lede">De gule streger er facit.</p>`;
+      : `<p class="k-big">Du nåede ikke at trække nogen snore</p><p class="lede">De gule streger er facit.</p>`;
   } else if (fb.status === "countdown") {
     status = `<p class="k-big">Svaret kommer om ${fb.countdown}</p>`;
   } else if (sent) {
@@ -813,6 +814,20 @@ function saveLinks() {
   } catch {
     /* private mode: the strings just aren't remembered on reload */
   }
+  sendDraft();
+}
+
+// The strings so far also go to the game as a draft. If the admin shows the answer before
+// someone has pressed Tjek, the strings they managed to tie still count.
+let draftTimer = null;
+function sendDraft() {
+  clearTimeout(draftTimer);
+  const { key, me, links } = fbState;
+  draftTimer = setTimeout(() => {
+    if (!canLink()) return;
+    const draft = ref(db, `games/${code}/drafts/${key}/${me.id}`);
+    (Object.keys(links).length ? set(draft, { pairs: links, at: serverTimestamp() }) : remove(draft)).catch(() => {});
+  }, 300);
 }
 
 async function submitLinks(me) {

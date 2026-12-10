@@ -899,8 +899,14 @@ setInterval(async () => {
   revealingBoard = fb.key;
   const results = {};
   const perTeam = {};
-  for (const [id, sent] of Object.entries(game.links?.[fb.key] || {})) {
-    const r = score(sent.pairs, boardSecret.answer);
+  // What was sent with Tjek, or else the strings tied so far (the admin showed the answer early).
+  const sent = game.links?.[fb.key] || {};
+  const drafts = game.drafts?.[fb.key] || {};
+  for (const id of new Set([...Object.keys(sent), ...Object.keys(drafts)])) {
+    const pairs = sent[id]?.pairs || drafts[id]?.pairs;
+    if (!pairs) continue;
+    const r = score(pairs, boardSecret.answer);
+    if (!sent[id]) r.unsent = true;
     results[id] = r;
     const team = teamIdOf(id, game.teams, game.teamOf, players());
     if (team && r.points && !fb.practice) perTeam[team] = (perTeam[team] || 0) + r.points;

@@ -218,6 +218,26 @@
               }
             }
           }
+        },
+        "drafts": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          "$key": {
+            "$character": {
+              ".write": "auth != null && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && root.child('games').child($code).child('forbind/key').val() === $key && root.child('games').child($code).child('forbind/status').val() === 'open' && !root.child('games').child($code).child('links').child($key).child($character).exists()",
+              ".validate": "newData.hasChildren(['pairs', 'at'])",
+              "pairs": {
+                "$left": {
+                  ".validate": "newData.isString() && newData.val().length <= 12"
+                }
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
         }
       }
     },
