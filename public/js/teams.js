@@ -5,7 +5,7 @@
 //   games/<code>/teams/<teamId>    = { name, icon, max }       written by the admin
 //   games/<code>/teamOf/<character> = <teamId>                 written by that player or the admin
 //   games/<code>/scores/<teamId>    = number                   written by the admin
-import { CHARACTERS } from "./characters.js?v=2";
+import { CHARACTERS, HOST } from "./characters.js?v=2";
 
 export const TEAM_IDS = ["t1", "t2", "t3", "t4", "t5", "t6"];
 const COLORS = { t1: "#e8b547", t2: "#e0566b", t3: "#8ec9e8", t4: "#c9a6f0", t5: "#7fd69a", t6: "#f29a4a" };
@@ -40,7 +40,7 @@ export function playingTeams(teams = {}, teamOf = {}, players = {}) {
   }));
 }
 
-export const nameOf = (id) => CHARACTERS.find((c) => c.id === id)?.name || id;
+export const nameOf = (id) => [...CHARACTERS, HOST].find((c) => c.id === id)?.name || id;
 
 export function nextFreeTeamId(teams = {}) {
   return TEAM_IDS.find((id) => !teams[id]) || null;

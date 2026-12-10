@@ -1,8 +1,8 @@
 // Big screen: creates the game, shows the code, follows the admin's controls and plays all sound.
 import { db, signIn, describeError } from "./firebase.js?v=2";
-import { CHARACTERS, imageFor } from "./characters.js?v=2";
+import { CHARACTERS, HOST, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
-import { loadSounds, soundUrl, joinLineFor } from "./sounds.js?v=2";
+import { loadSounds, soundUrl } from "./sounds.js?v=2";
 import { teamList, playingTeams, formatLabel } from "./teams.js?v=2";
 import { GUESSES, COUNTDOWN, isRight, pointsFor, progress } from "./kendis.js?v=2";
 import { GRACE_MS, rankPins, formatKm, secondsLeft } from "./sted.js?v=2";
@@ -43,6 +43,9 @@ let uid = null;
 let listeners = [];
 let game = {};
 let claimed = new Set();
+let firstRightFor = null; // the kendis round whose first right answer has had its shot
+const SHOT_JOIN = "skud/pistolskud.mp3";
+const SHOT_FIRST_RIGHT = "skud/shotgun.mp3";
 let sounds = {};
 let gameCode = null;
 let secret = null; // the current kendis answer and picture; only the big screen and the admin can read it
@@ -143,6 +146,14 @@ function showGame(code) {
           [game.kendis, game.sted, game.forbind].filter((x) => x?.status === "revealed").map((x) => x.key).join("|") || null;
         if (revealed && revealed !== lastReveal && !first) playSound("effekter/magi.mp3");
         lastReveal = revealed;
+        // The first team to get the kendis right in a round: a shotgun blast (also when the admin approves a guess).
+        const k = game.kendis;
+        const anyRight =
+          k && Object.values(game.verdicts?.[k.key] || {}).some((list) => Object.values(list || {}).some((v) => v?.ok));
+        if (anyRight && firstRightFor !== k.key) {
+          if (!first) playSound(SHOT_FIRST_RIGHT);
+          firstRightFor = k.key;
+        }
         first = false;
         judge();
         boardsDone();
@@ -200,7 +211,7 @@ function render() {
     statusEl.textContent =
       n === 0
         ? "Ingen er med endnu."
-        : `${n === CHARACTERS.length ? "Alle seks er med." : `${n} af ${CHARACTERS.length} er med.`}${
+        : `${n === CHARACTERS.length ? "Alle fem er med." : `${n} af ${CHARACTERS.length} er med.`}${
             format ? ` Der spilles ${format}.` : ""
           }`;
   } else {
@@ -291,12 +302,20 @@ function renderTicker(lines) {
 }
 
 function buildLineup() {
-  lineup.innerHTML = CHARACTERS.map(
+  // The game master's card stands up from the start, with his own sticker.
+  const host = `
+      <li class="slot paper claimed host" data-id="${HOST.id}" aria-label="${HOST.name}: spilmester">
+        <img src="${imageFor(HOST.id)}" alt="">
+        <span class="slot-name">${HOST.name}</span>
+        <span class="ready" aria-hidden="true">Spilmester</span>
+      </li>`;
+  lineup.innerHTML = host + CHARACTERS.map(
     (c) => `
       <li class="slot paper" data-id="${c.id}">
         <img src="${imageFor(c.id)}" alt="">
         <span class="slot-name">${c.name}</span>
         <span class="team-badge" hidden></span>
+        <span class="ready" aria-hidden="true">${c.name} er klar</span>
       </li>`,
   ).join("");
 }
@@ -313,8 +332,8 @@ function updateLineup(celebrate) {
       slot.classList.remove("reveal");
       void slot.offsetWidth;
       slot.classList.add("reveal");
-      const line = joinLineFor(sounds, c.id);
-      if (line) playSound(line);
+      // A pistol shot, and the "er klar" sticker is slapped onto the card.
+      playSound(SHOT_JOIN);
     }
   }
   claimed = now;

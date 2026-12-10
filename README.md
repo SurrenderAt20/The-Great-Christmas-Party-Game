@@ -10,7 +10,7 @@ Browser party game for the julefrokost, hosted on Firebase (https://the-great-ch
 
 ## Sounds
 
-Put audio files in `public/audio/<group>/`. A folder named after a character (`kasper`, `lasse` …) holds that person's lines; `klar.*` plays automatically when they join. `musik/` is background music. Any other folder becomes a group on the soundboard. `audio/manifest.json` is rebuilt on every deploy.
+Put audio files in `public/audio/<group>/`. A folder named after a character (`kasper`, `lasse` …) holds that person's lines; Lasse is the game master, not a player. When someone joins, the big screen plays `skud/pistolskud.mp3`, and the first right answer in a Kender du typen round plays `skud/shotgun.mp3`. `musik/` is background music. Any other folder becomes a group on the soundboard. `audio/manifest.json` is rebuilt on every deploy.
 
 ## Kender du typen (Kapitel 1)
 

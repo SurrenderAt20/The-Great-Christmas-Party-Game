@@ -164,7 +164,7 @@ function renderPicker() {
       <h1>Vælg din karakter</h1>
       <p class="lede">${
         free === 0
-          ? "Alle seks karakterer er taget, så spillet er fuldt."
+          ? "Alle fem karakterer er taget, så spillet er fuldt."
           : "Tryk på den, du vil spille som. Hver karakter kan kun vælges af én."
       }</p>
     </header>
