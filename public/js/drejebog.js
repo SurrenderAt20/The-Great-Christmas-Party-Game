@@ -6,6 +6,7 @@
 //   kendis  "Kender du typen" (see kendis.js), with every kendis from content/kendisser in order
 //   sted    "Hvor i verden?" (see sted.js), one round per place in content/steder
 //   forbind "Hvad hører sammen?" (see forbind.js), one round per board in content/forbind
+//   finale  the winners on a podium, and everyone's points on a list
 export const DREJEBOG = [
   {
     type: "title",
@@ -64,6 +65,10 @@ export const DREJEBOG = [
     type: "title",
     title: "Tak for i aften",
     text: "Vinderen kåres om lidt.",
+  },
+  {
+    type: "finale",
+    title: "Vinderne",
   },
 ];
 

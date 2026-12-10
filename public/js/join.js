@@ -280,8 +280,18 @@ function gameText(me, s) {
         ? `Spillet er sat på pause. ${we} har ${points} point.`
         : s.showRules || DREJEBOG[s.step]?.type === "rules"
           ? "Reglerne står på storskærmen."
-          : "Spillet er i gang. Kig på storskærmen."
+          : DREJEBOG[s.step]?.type === "finale" && !s.showScores
+            ? finaleLine(team)
+            : "Spillet er i gang. Kig på storskærmen."
     }</p>`;
+}
+
+// Your place at the end of the night, with equal points sharing a place.
+function finaleLine(team) {
+  if (!team) return "Vinderne står på storskærmen.";
+  const mine = game.scores?.[team.id] || 0;
+  const better = playingTeams(game.teams, game.teamOf, players()).filter((t) => (game.scores?.[t.id] || 0) > mine).length;
+  return `${team.members.length > 1 ? "I" : "Du"} blev nr. ${better + 1}. Vinderne står på storskærmen.`;
 }
 
 // ---------- Kender du typen ----------

@@ -731,6 +731,84 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .start-overlay { background: var(--julerod); }
 .start-overlay p { font-size: 2.6vh; opacity: .85; }
 
+/* ---------- Vinderne ---------- */
+
+.stage.finale-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 4vw;
+  row-gap: 3vh;
+  min-height: 0;
+}
+.finale-title { grid-column: 2; align-self: end; font-family: var(--display); font-weight: 900; font-size: 12.4vh; line-height: .84; text-transform: uppercase; }
+/* Three blocks side by side; the winner's is the tallest, and each person stands on their own. */
+.finale-podium {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  align-items: end;
+  column-gap: 1.4vw;
+  min-height: 0;
+  height: 100%;
+}
+/* The block takes up to 46 % of the height (the winner's); the portrait stands on top of it. */
+.finale-place { display: grid; grid-template-rows: minmax(0, 1fr) calc(var(--h) * .46); height: 100%; min-height: 0; }
+.finale-faces { display: flex; align-items: end; justify-content: center; gap: .5vw; min-height: 0; padding-bottom: 1.4vh; }
+.finale-faces img {
+  height: 100%;
+  max-height: 40vh;
+  min-width: 0;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  object-position: 50% 8%;
+  border: .6vh solid var(--papir);
+  border-radius: .6vh;
+  box-shadow: var(--paper-shadow);
+}
+.finale-place:not(.first) .finale-faces img { max-height: 31vh; }
+.finale-block {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+  min-height: 0;
+  padding: 2.4vh 1vw 1.6vh;
+  text-align: center;
+  box-shadow: inset 0 .8vh 0 var(--team), var(--paper-shadow);
+}
+.finale-rank { font-family: var(--display); font-weight: 900; font-size: 9vh; line-height: .8; color: var(--julerod); }
+.finale-place.first .finale-rank { font-size: 15vh; }
+.finale-block h3 { margin-top: 1vh; font-family: var(--display); font-weight: 900; font-size: 5.4vh; line-height: .9; text-transform: uppercase; overflow-wrap: anywhere; }
+.finale-place.first .finale-block h3 { font-size: 6.6vh; }
+.finale-points { margin-top: .6vh; font-size: 2.8vh; font-weight: 700; }
+
+/* Everyone, best first: a plain list to read the night's points from. */
+.finale-list { grid-column: 2; grid-row: 2; align-self: start; padding: 3.4vh 2vw 2.6vh; }
+.finale-list h3 { font-family: var(--display); font-weight: 900; font-size: 6vh; line-height: .9; text-transform: uppercase; color: var(--julerod); }
+.finale-list ol { margin-top: 2vh; }
+.finale-list li {
+  display: grid;
+  grid-template-columns: 3.6vw minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: 1.3vh 0 1.1vh .9vw;
+  border-top: .25vh solid var(--papir-skygge);
+  box-shadow: inset .6vh 0 0 var(--team);
+  font-size: 4vh;
+}
+.finale-list-rank { font-weight: 700; opacity: .7; }
+.finale-list-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finale-list-points { font-family: var(--display); font-weight: 900; font-size: 5.4vh; line-height: .9; color: var(--julerod); }
+
+/* The first time: third place comes up, then second, then the winner; the list after them. */
+.finale-stage.build .finale-place > * { animation: finale-rise .9s cubic-bezier(.2, .9, .3, 1.1) var(--delay) backwards; }
+.finale-stage.build .finale-place .finale-faces { animation-name: finale-drop; animation-delay: calc(var(--delay) + .45s); }
+.finale-stage.build .finale-list { animation: finale-fade .8s ease-out 4.4s backwards; }
+@keyframes finale-rise { from { transform: translateY(60vh); } }
+@keyframes finale-drop { from { transform: translateY(-8vh); opacity: 0; } }
+@keyframes finale-fade { from { transform: translateY(3vh); opacity: 0; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

@@ -125,6 +125,7 @@ function showGame(code) {
   let first = true;
   let lastSoundId = null;
   const revealedRounds = new Set(); // the rounds whose reveal has had its sound
+  let lastView = null;
   listeners = [
     onValue(
       ref(db, `games/${code}`),
@@ -149,6 +150,11 @@ function showGame(code) {
           revealedRounds.add(round.key);
           if (!first) playSound("effekter/magi.mp3");
         }
+        // The winners are shown: a cheer as the winner's block comes up.
+        const st = { ...LOBBY_STATE, ...(game.state || {}) };
+        const view = st.phase === "playing" && !st.showScores && !st.showRules ? DREJEBOG[st.step]?.type : null;
+        if (view === "finale" && lastView !== "finale" && !first) setTimeout(() => playSound("effekter/jubel.mp3"), 2900);
+        lastView = view;
         first = false;
         judge();
         boardsDone();
@@ -216,6 +222,7 @@ function render() {
   else if (view === "step" && currentStep(s).type === "kendis") renderKendis(currentStep(s));
   else if (view === "step" && currentStep(s).type === "sted") renderSted(currentStep(s));
   else if (view === "step" && currentStep(s).type === "forbind") renderForbind(currentStep(s));
+  else if (view === "step" && currentStep(s).type === "finale") renderFinale();
   else if (view === "step") renderStep(s);
   if (view === "scores") renderScores();
 }
@@ -291,13 +298,18 @@ function renderRules(s) {
     </article>`;
 }
 
-function renderScores() {
+// Everyone playing, best first. Equal points share a place.
+function standings() {
   const scores = game.scores || {};
   const list = playingTeams(game.teams, game.teamOf, players())
     .map((t) => ({ ...t, points: scores[t.id] || 0 }))
     .sort((a, b) => b.points - a.points);
-  // Equal points share a place and stand equally tall.
   list.forEach((t, i) => (t.rank = i > 0 && t.points === list[i - 1].points ? list[i - 1].rank : i + 1));
+  return list;
+}
+
+function renderScores() {
+  const list = standings();
   const n = list.length;
   // The winners get a slightly wider card. With many teams the place goes above the name.
   scoreboard.style.gridTemplateColumns =
@@ -316,6 +328,57 @@ function renderScores() {
     )
     .join("");
   renderTicker([...standingsNews(list), ...storedNews(game.news)]);
+}
+
+// The end of the night: the top three on a podium, and everyone's points on a list beside it.
+// The first time it is shown the podium builds up, third place first and the winner last.
+const PODIUM_HEIGHT = { 1: 100, 2: 78, 3: 62 }; // percent of the tallest block, by place
+function renderFinale() {
+  const list = standings();
+  const key = `finale:${list.map((t) => `${t.id}=${t.points}`).join(",")}`;
+  if (stage.dataset.key === key) return;
+  const build = !stage.dataset.key?.startsWith("finale:"); // a change of points only redraws
+  stage.dataset.key = key;
+  stage.className = `stage finale-stage${build ? " build" : ""}`;
+  if (!list.length) {
+    stage.innerHTML = `<h2 class="finale-title">Vinderne</h2><p class="stage-text">Ingen har fået point i aften.</p>`;
+    return;
+  }
+  // The winner stands in the middle: second, first, third.
+  const top = list.slice(0, 3);
+  const podium = [top[1], top[0], top[2]].filter(Boolean);
+  stage.innerHTML = `
+    <h2 class="finale-title">Vinderne</h2>
+    <ol class="finale-podium" style="--cols:${podium.length}">
+      ${podium
+        .map(
+          (t) => `
+        <li class="finale-place${t.rank === 1 ? " first" : ""}" style="--team:${t.color};--h:${PODIUM_HEIGHT[t.rank] || 40}%;--delay:${(2 - list.indexOf(t)) * 1.3 + 0.3}s">
+          <span class="finale-faces">${t.members.map((id) => `<img src="${imageFor(id)}" alt="">`).join("")}</span>
+          <div class="finale-block paper">
+            <span class="finale-rank">${t.rank}</span>
+            <h3>${escape(t.name)}</h3>
+            <span class="finale-points">${formatPoints(t.points)} point</span>
+          </div>
+        </li>`,
+        )
+        .join("")}
+    </ol>
+    <section class="finale-list paper" aria-labelledby="finale-list-title">
+      <h3 id="finale-list-title">Alle point</h3>
+      <ol>
+        ${list
+          .map(
+            (t) => `
+          <li style="--team:${t.color}">
+            <span class="finale-list-rank">${t.rank}.</span>
+            <span class="finale-list-name">${escape(t.name)}</span>
+            <span class="finale-list-points">${formatPoints(t.points)}</span>
+          </li>`,
+          )
+          .join("")}
+      </ol>
+    </section>`;
 }
 
 // The news strip runs the headlines twice in a row, so the loop has no seam.
