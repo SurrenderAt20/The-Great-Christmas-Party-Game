@@ -567,6 +567,7 @@ function renderKendis(step) {
   const value = counting ? String(k.countdown) : formatPoints(pointsFor(k.clue));
   if (worth.firstElementChild.textContent !== value) {
     worth.firstElementChild.textContent = value;
+    worth.classList.toggle("long", value.length > 1); // "0,5" needs a smaller size than "3"
     worth.classList.remove("tick");
     void worth.offsetWidth;
     worth.classList.add("tick");
