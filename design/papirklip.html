@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Papirklip – storskærm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Papirklip: a Danish julefrokost in red and white paper.
+   Julerød is the room, white paper is everything you read, ink is the text.
+   Gran (green) only marks "right", lys (gold) only marks "your turn". */
+:root {
+  --julerod: #b5162b;
+  --bord: #96101f;        /* the table the place cards stand on */
+  --papir: #fcfbf7;
+  --papir-skygge: #ece7df;
+  --blaek: #2a0f14;
+  --blaek-svag: #8a6f72;
+  --gran: #1f4a3a;
+  --lys: #f2c14e;
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --tekst: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  grid-template-rows: auto 1fr;
+  background: #1c0b0e;
+  font-family: var(--tekst);
+  color: var(--blaek);
+}
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+
+/* Mockup controls, not part of the design. */
+.switch { display: flex; gap: 8px; padding-top: 12px; font: 600 14px/1 system-ui, sans-serif; }
+.switch button { padding: 8px 14px; border: 1px solid #6b3a40; border-radius: 6px; background: none; color: #f3d9dc; cursor: pointer; }
+.switch button[aria-pressed="true"] { background: #f3d9dc; color: #1c0b0e; }
+
+/* The TV: 16:9, everything sized from its height. */
+.tv {
+  position: relative;
+  width: min(100vw, calc((100vh - 60px) * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  container-type: size;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--julerod);
+  color: var(--papir);
+}
+.scene { position: absolute; inset: 0; display: none; z-index: 1; }
+.tv[data-scene="lobby"] .lobby, .tv[data-scene="round"] .round, .tv[data-scene="score"] .score { display: grid; }
+
+.print { position: relative; display: block; min-height: 0; overflow: hidden; }
+.print img { display: block; width: 100%; height: 100%; }
+
+/* ---------- Lobby ---------- */
+.lobby {
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  padding: 6cqh 5cqw 0;
+}
+.brand { display: flex; align-items: flex-start; gap: 2.6cqw; }
+.brand .hjerte { width: 17cqh; height: 21cqh; flex: none; margin-top: -1.5cqh; color: var(--papir); }
+.title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 12.4cqh;
+  line-height: .84;
+  letter-spacing: -.01em;
+  text-transform: uppercase;
+}
+
+/* The place card that carries the game code. */
+.code-card {
+  width: 37cqw;
+  padding: 3.2cqh 2.4cqw 2.4cqh;
+  transform: rotate(1.6deg);
+}
+.code-card p { font-size: 2.6cqh; line-height: 1.35; }
+.code-card p strong { display: block; }
+.code-card strong { font-weight: 700; }
+.code {
+  display: block;
+  margin-top: .6cqh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24cqh;
+  line-height: .8;
+  letter-spacing: .02em;
+  color: var(--julerod);
+}
+
+/* Paper: a tent-folded card standing on the table. The crease catches the light at the top. */
+.paper {
+  position: relative;
+  background: linear-gradient(180deg, #ffffff 0%, var(--papir) 18%, var(--papir) 82%, var(--papir-skygge) 100%);
+  color: var(--blaek);
+  border-radius: .4cqh;
+  box-shadow:
+    inset 0 .35cqh 0 #fff,
+    0 .25cqh 0 rgba(60, 0, 10, .25),
+    0 2.2cqh 3.4cqh -1cqh rgba(40, 0, 8, .55);
+}
+
+/* The table: the place cards stand on its back edge. */
+.table {
+  position: absolute;
+  inset: auto 0 0;
+  height: 25cqh;
+  background: linear-gradient(180deg, #7f0c1a 0, var(--bord) 1.4cqh);
+}
+.seats {
+  position: absolute;
+  left: 5cqw;
+  right: 5cqw;
+  bottom: 14cqh;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1.8cqw;
+}
+.seat {
+  height: 41cqh;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  padding: 1.2cqh 1.2cqh 1.8cqh;
+  transform-origin: 50% 100%;
+  transform: perspective(90cqh) rotateX(76deg);
+  transition: transform .9s cubic-bezier(.25, 1.5, .45, 1), opacity .4s;
+}
+.seat .print { height: 100%; }
+.seat img {
+  object-fit: cover;
+  object-position: 50% 8%;
+  filter: grayscale(1) contrast(.7);
+  opacity: .35;
+  transition: filter .6s .3s, opacity .6s .3s;
+}
+.seat .name { font-family: var(--display); font-weight: 900; font-size: 6.6cqh; line-height: .95; color: var(--blaek-svag); }
+.seat .team { min-height: 3.2cqh; font-size: 2.3cqh; font-weight: 700; color: var(--blaek-svag); }
+.seat.joined { transform: perspective(90cqh) rotateX(0deg); }
+.seat.joined img { filter: none; opacity: 1; }
+.seat.joined .name { color: var(--blaek); }
+.seat.joined .team { color: var(--julerod); }
+.seat.joined .team.gran { color: var(--gran); }
+@media (prefers-reduced-motion: reduce) { .seat, .seat img { transition: none; } }
+
+.lobby-status {
+  position: absolute;
+  left: 5cqw;
+  bottom: 4.6cqh;
+  font-size: 3.4cqh;
+  font-weight: 700;
+}
+.lobby-status span { font-weight: 400; opacity: .8; }
+
+/* ---------- A round: Kender du typen ---------- */
+.round {
+  grid-template-columns: minmax(0, 1fr) 29cqw;
+  gap: 3.4cqw;
+  padding: 5.5cqh 4.4cqw 5cqh;
+}
+/* The sheet has pinking-shear edges at the top and bottom; its shadow sits on the wrapper. */
+.sheet-wrap {
+  position: relative;
+  min-height: 0;
+  transform: rotate(-.5deg);
+  filter: drop-shadow(0 .3cqh 0 rgba(60, 0, 10, .3)) drop-shadow(0 2.4cqh 2.6cqh rgba(40, 0, 8, .45));
+}
+.sheet {
+  --z: 1.3cqh;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 37% 1fr;
+  gap: 3.2cqw;
+  padding: 6cqh 3.2cqw 5.6cqh;
+  background: var(--papir);
+  color: var(--blaek);
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--z)) 51% repeat-x;
+          mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--z)) 51% repeat-x;
+}
+.photo { position: relative; overflow: hidden; border-radius: .4cqh; background: #ddd; }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(2.4cqh); transform: scale(1.25); }
+.sheet-head { display: grid; gap: 1.2cqh; margin-bottom: 4cqh; padding-right: 14cqh; }
+.sheet-head h2 { font-family: var(--display); font-weight: 900; font-size: 9.6cqh; line-height: .86; text-transform: uppercase; }
+.sheet-head p { font-size: 2.6cqh; font-weight: 700; color: var(--julerod); }
+.clues { display: grid; gap: 2.4cqh; }
+.clue { display: grid; grid-template-columns: 5cqh 1fr; gap: 1.4cqw; align-items: baseline; }
+.clue b { font-family: var(--display); font-weight: 900; font-size: 6.4cqh; line-height: .8; color: var(--julerod); }
+.clue p { font-size: 3.3cqh; line-height: 1.28; }
+.clue.new p { animation: skriv .8s ease-out both; }
+@keyframes skriv { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.clue.hidden b { color: #e2d6d2; }
+.clue.hidden p { height: 3.3cqh; border-bottom: .3cqh dotted #cdbfbb; width: 78%; }
+
+.side { display: grid; align-content: center; min-height: 0; }
+/* What a right answer is worth right now: a round paper sticker. */
+.worth {
+  position: absolute;
+  top: -2.4cqh;
+  right: -4cqh;
+  z-index: 2;
+  width: 23cqh;
+  height: 23cqh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 50%;
+  transform: rotate(-7deg);
+}
+.worth b { font-family: var(--display); font-weight: 900; font-size: 15cqh; line-height: .78; color: var(--julerod); }
+.worth span { font-size: 2.4cqh; font-weight: 700; line-height: 1.15; }
+
+.teams { display: grid; gap: 3cqh; }
+.team-card { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.4cqw; padding: 1.6cqh 1.4cqw; }
+.faces { display: flex; }
+.faces .print { width: 9cqh; height: 11cqh; border-radius: .4cqh; }
+.faces img { object-fit: cover; object-position: 50% 8%; }
+.faces .print + .print { margin-left: -2.4cqh; box-shadow: -.4cqh 0 0 var(--papir); }
+.team-card h3 { font-family: var(--display); font-weight: 900; font-size: 6cqh; line-height: .9; }
+.guesses { display: flex; gap: .6cqw; margin-top: .9cqh; }
+.guesses svg { width: 5.4cqh; height: 6cqh; color: var(--blaek); }
+.guesses .used { opacity: .18; filter: grayscale(1); }
+.team-card.done { box-shadow: inset 0 0 0 .5cqh var(--gran), 0 2.2cqh 3.4cqh -1cqh rgba(40, 0, 8, .55); }
+
+/* ---------- Stillingen ---------- */
+.score { padding: 6cqh 5cqw 0; align-content: start; }
+.score h2 { font-family: var(--display); font-weight: 900; font-size: 12.4cqh; line-height: .84; text-transform: uppercase; }
+.score .after { margin-top: 1.6cqh; font-size: 3cqh; opacity: .85; }
+.podium {
+  position: absolute;
+  left: 5cqw;
+  right: 5cqw;
+  bottom: 22cqh;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  align-items: end;
+  gap: 2.4cqw;
+}
+.standing { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto; column-gap: 1.6cqw; padding: 2.4cqh 2cqw 2.2cqh; }
+.standing.first { height: 52cqh; }
+.standing.second { height: 44cqh; }
+.standing.third { height: 38cqh; }
+.standing .rank { grid-row: 1; grid-column: 1; font-family: var(--display); font-weight: 900; font-size: 7cqh; line-height: .8; color: var(--julerod); }
+.standing h3 { grid-row: 1; grid-column: 2; align-self: end; font-family: var(--display); font-weight: 900; font-size: 6.4cqh; line-height: .85; }
+.standing .faces { grid-row: 2; grid-column: 1 / -1; display: flex; gap: .8cqw; min-height: 0; padding-block: 1.6cqh; }
+.standing .faces .print { flex: 1; width: auto; height: 100%; margin: 0; box-shadow: none; }
+.standing .points { grid-row: 3; grid-column: 1 / -1; font-family: var(--display); font-weight: 900; font-size: 11cqh; line-height: .8; color: var(--julerod); }
+.standing.first .points { font-size: 15cqh; }
+.standing .points small { font-family: var(--tekst); font-size: 2.6cqh; font-weight: 700; color: var(--blaek); margin-left: .6cqw; }
+
+/* The news strip runs along the front edge of the table. */
+.ticker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 9cqh;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: stretch;
+  background: var(--blaek);
+  color: var(--papir);
+  overflow: hidden;
+}
+.ticker-name {
+  display: flex;
+  align-items: center;
+  gap: 1cqw;
+  padding: 0 2.4cqw 0 5cqw;
+  background: var(--papir);
+  color: var(--julerod);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 4.6cqh;
+}
+.ticker-name svg { width: 4.6cqh; height: 5.4cqh; color: var(--blaek); }
+.ticker-run { display: flex; align-items: center; overflow: hidden; }
+.ticker-track { display: flex; flex: none; gap: 5cqw; padding-left: 4cqw; white-space: nowrap; font-size: 3.4cqh; animation: ticker 38s linear infinite; }
+.ticker-track span::before { content: "♥"; margin-right: 1.6cqw; color: var(--julerod); }
+@keyframes ticker { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
+
+.round-foot { position: absolute; right: 4.4cqw; bottom: 1.4cqh; font-size: 2cqh; opacity: .75; }
+</style>
+</head>
+<body>
+<nav class="switch" aria-label="Mockup">
+  <button type="button" data-scene="lobby" aria-pressed="true">Lobby</button>
+  <button type="button" data-scene="round" aria-pressed="false">Kender du typen</button>
+  <button type="button" data-scene="score" aria-pressed="false">Stillingen</button>
+  <button type="button" id="join">Én mere kommer ind</button>
+  <button type="button" id="clue">Næste ledetråd</button>
+</nav>
+
+<!-- Julehjerte: two paper strips woven into a heart, red on the left, white on the right. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <clipPath id="hjerte-form"><path d="M50 96 L13 59 A26 26 0 0 1 50 22 A26 26 0 0 1 87 59 Z"/></clipPath>
+    <symbol id="hjerte" viewBox="0 0 100 100">
+      <path d="M43 26 C42 6 58 6 57 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+      <g clip-path="url(#hjerte-form)">
+        <rect x="0" y="0" width="50" height="100" fill="#d21f37"/>
+        <rect x="50" y="0" width="50" height="100" fill="#fcfbf7"/>
+        <g transform="rotate(45 50 59)">
+          <rect x="24" y="33" width="13" height="13" fill="#fcfbf7"/><rect x="50" y="33" width="13" height="13" fill="#fcfbf7"/>
+          <rect x="37" y="46" width="13" height="13" fill="#fcfbf7"/><rect x="63" y="46" width="13" height="13" fill="#fcfbf7"/>
+          <rect x="24" y="59" width="13" height="13" fill="#fcfbf7"/><rect x="50" y="59" width="13" height="13" fill="#fcfbf7"/>
+          <rect x="37" y="72" width="13" height="13" fill="#fcfbf7"/><rect x="63" y="72" width="13" height="13" fill="#fcfbf7"/>
+          <rect x="37" y="33" width="13" height="13" fill="#d21f37"/><rect x="63" y="33" width="13" height="13" fill="#d21f37"/>
+          <rect x="24" y="46" width="13" height="13" fill="#d21f37"/><rect x="50" y="46" width="13" height="13" fill="#d21f37"/>
+          <rect x="37" y="59" width="13" height="13" fill="#d21f37"/><rect x="63" y="59" width="13" height="13" fill="#d21f37"/>
+          <rect x="24" y="72" width="13" height="13" fill="#d21f37"/><rect x="50" y="72" width="13" height="13" fill="#d21f37"/>
+        </g>
+      </g>
+      <path d="M50 96 L13 59 A26 26 0 0 1 50 22 A26 26 0 0 1 87 59 Z" fill="none" stroke="currentColor" stroke-width="4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main class="tv" data-scene="lobby">
+
+  <!-- Lobby -->
+  <section class="scene lobby" aria-label="Lobby">
+    <div class="brand">
+      <svg class="hjerte" aria-hidden="true"><use href="#hjerte"/></svg>
+      <h1 class="title">The Great<br>Christmas<br>Party Game</h1>
+    </div>
+    <div class="code-card paper">
+      <p>Gå ind på <strong>the-great-christmas-party-game.web.app</strong> og skriv koden</p>
+      <span class="code">3394</span>
+    </div>
+
+    <div class="table" aria-hidden="true"></div>
+    <ol class="seats" aria-label="Pladserne">
+      <li class="seat paper joined"><span class="print"><img src="../public/img/characters/lasse.jpg" alt=""></span><span class="name">Lasse</span><span class="team">♥ Nisserne</span></li>
+      <li class="seat paper joined"><span class="print"><img src="../public/img/characters/niklas.jpg" alt=""></span><span class="name">Niklas</span><span class="team gran">★ Rensdyrene</span></li>
+      <li class="seat paper joined"><span class="print"><img src="../public/img/characters/kasper.jpg" alt=""></span><span class="name">Kasper</span><span class="team">♥ Nisserne</span></li>
+      <li class="seat paper"><span class="print"><img src="../public/img/characters/ludvig.jpg" alt=""></span><span class="name">Ludvig</span><span class="team"></span></li>
+      <li class="seat paper joined"><span class="print"><img src="../public/img/characters/joni.jpg" alt=""></span><span class="name">Joni</span><span class="team gran">★ Rensdyrene</span></li>
+      <li class="seat paper"><span class="print"><img src="../public/img/characters/teis.jpg" alt=""></span><span class="name">Teis</span><span class="team"></span></li>
+    </ol>
+    <p class="lobby-status" id="lobby-status">4 af 6 sidder ved bordet. <span>Der spilles 2 mod 2.</span></p>
+  </section>
+
+  <!-- Kender du typen -->
+  <section class="scene round" aria-label="Kender du typen">
+    <div class="sheet-wrap">
+      <div class="worth paper"><b id="worth">3</b><span>point for et<br>rigtigt svar nu</span></div>
+      <article class="sheet">
+        <div class="photo print"><img src="../public/img/kendis/k-207c1e47.jpg" alt="Et sløret billede af typen"></div>
+        <div>
+          <header class="sheet-head">
+            <h2>Kender du typen?</h2>
+            <p>Type 1 af 2</p>
+          </header>
+          <ol class="clues" id="clues">
+            <li class="clue"><b>1</b><p>“Nu skal du i fængsel, hvis du er uenig – Den diktatoriske linje i Danmark fortsætter!”</p></li>
+            <li class="clue"><b>2</b><p>X politianmeldt. Alenemor rippet for 350.000 kroner</p></li>
+            <li class="clue hidden"><b>3</b><p></p></li>
+            <li class="clue hidden"><b>4</b><p></p></li>
+          </ol>
+        </div>
+      </article>
+    </div>
+
+    <aside class="side">
+      <ul class="teams">
+        <li class="team-card paper">
+          <span class="faces"><span class="print"><img src="../public/img/characters/niklas.jpg" alt=""></span><span class="print"><img src="../public/img/characters/joni.jpg" alt=""></span></span>
+          <div>
+            <h3>Rensdyrene</h3>
+            <span class="guesses" aria-label="3 gæt tilbage">
+              <svg><use href="#hjerte"/></svg><svg><use href="#hjerte"/></svg><svg><use href="#hjerte"/></svg>
+            </span>
+          </div>
+        </li>
+        <li class="team-card paper">
+          <span class="faces"><span class="print"><img src="../public/img/characters/lasse.jpg" alt=""></span><span class="print"><img src="../public/img/characters/kasper.jpg" alt=""></span></span>
+          <div>
+            <h3>Nisserne</h3>
+            <span class="guesses" aria-label="2 gæt tilbage">
+              <svg><use href="#hjerte"/></svg><svg><use href="#hjerte"/></svg><svg class="used"><use href="#hjerte"/></svg>
+            </span>
+          </div>
+        </li>
+      </ul>
+    </aside>
+    <p class="round-foot">Spil 3394</p>
+  </section>
+  <!-- Stillingen -->
+  <section class="scene score" aria-label="Stillingen">
+    <h2>Stillingen</h2>
+    <p class="after">Efter kapitel 2</p>
+    <div class="table" aria-hidden="true"></div>
+    <ol class="podium">
+      <li class="standing paper first">
+        <span class="rank">1</span><h3>Nisserne</h3>
+        <span class="faces"><span class="print"><img src="../public/img/characters/lasse.jpg" alt=""></span><span class="print"><img src="../public/img/characters/kasper.jpg" alt=""></span></span>
+        <span class="points">6<small>point</small></span>
+      </li>
+      <li class="standing paper second">
+        <span class="rank">2</span><h3>Rensdyrene</h3>
+        <span class="faces"><span class="print"><img src="../public/img/characters/niklas.jpg" alt=""></span><span class="print"><img src="../public/img/characters/joni.jpg" alt=""></span></span>
+        <span class="points">4,5<small>point</small></span>
+      </li>
+      <li class="standing paper third">
+        <span class="rank">3</span><h3>Kravlenisserne</h3>
+        <span class="faces"><span class="print"><img src="../public/img/characters/ludvig.jpg" alt=""></span><span class="print"><img src="../public/img/characters/teis.jpg" alt=""></span></span>
+        <span class="points">2<small>point</small></span>
+      </li>
+    </ol>
+    <div class="ticker" role="marquee" aria-label="Seneste nyt fra spillet">
+      <span class="ticker-name"><svg aria-hidden="true"><use href="#hjerte"/></svg>Seneste nyt</span>
+      <div class="ticker-run"><div class="ticker-track"><span>Joni satte sin nål 46 km fra Butler, Pennsylvania. Aftenens tætteste skud indtil videre</span><span>Nisserne genkendte Jacob Harris allerede på første ledetråd og tog 3 point</span><span>Kasper forbandt alle seks flag rigtigt</span><span>Rensdyrene brugte alle tre gæt på typen uden at ramme</span><span>Rensdyrene er 1,5 point fra førstepladsen</span><span>Joni satte sin nål 46 km fra Butler, Pennsylvania. Aftenens tætteste skud indtil videre</span><span>Nisserne genkendte Jacob Harris allerede på første ledetråd og tog 3 point</span><span>Kasper forbandt alle seks flag rigtigt</span><span>Rensdyrene brugte alle tre gæt på typen uden at ramme</span><span>Rensdyrene er 1,5 point fra førstepladsen</span></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // Mockup only: switch scenes and play the two moments that move.
+  const tv = document.querySelector(".tv");
+  document.querySelectorAll("[data-scene]").forEach((b) =>
+    b.addEventListener("click", () => {
+      if (b.tagName !== "BUTTON") return;
+      tv.dataset.scene = b.dataset.scene;
+      document.querySelectorAll("button[data-scene]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    }),
+  );
+  document.getElementById("join").addEventListener("click", () => {
+    const seat = document.querySelector(".seat:not(.joined)");
+    if (!seat) {
+      document.querySelectorAll(".seat").forEach((s, i) => i % 2 && s.classList.remove("joined"));
+    } else {
+      seat.classList.add("joined");
+      seat.querySelector(".team").textContent = "★ Rensdyrene";
+      seat.querySelector(".team").classList.add("gran");
+    }
+    const n = document.querySelectorAll(".seat.joined").length;
+    document.getElementById("lobby-status").innerHTML = `${n} af 6 sidder ved bordet. <span>Der spilles ${n === 6 ? "3 mod 3" : "2 mod 2"}.</span>`;
+  });
+  const extra = ["“Jøder styrer Danmark, og at en international elite arbejder for at indføre en ‘ny verdensorden’”", "Lad mig lige tage et ekstraordinært møde med den russiske ambassadør"];
+  document.getElementById("clue").addEventListener("click", () => {
+    tv.dataset.scene = "round";
+    document.querySelectorAll("button[data-scene]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.scene === "round"));
+    const next = document.querySelector(".clue.hidden");
+    if (!next) return;
+    next.classList.remove("hidden");
+    next.classList.add("new");
+    next.querySelector("p").textContent = extra.shift() || "";
+    const worth = document.getElementById("worth");
+    worth.textContent = Math.max(1, Number(worth.textContent) - 1);
+  });
+</script>
+</body>
+</html>

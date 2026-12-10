@@ -65,8 +65,12 @@
             ".validate": "$character.matches(/^(lasse|niklas|kasper|ludvig|joni|teis)$/) && newData.isString() && newData.parent().parent().child('teams').child(newData.val()).exists()"
           }
         },
+        "screen": {
+          ".write": "auth != null && root.child('games').child($code).child('meta/host').val() === auth.uid",
+          ".validate": "newData.val() === true"
+        },
         "scores": {
-          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
           "$team": {
             ".validate": "$team.matches(/^t[1-6]$/) && newData.isNumber()"
           }
@@ -99,7 +103,126 @@
               ".validate": false
             }
           }
+        },
+        "kendis": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['key', 'index', 'status', 'clue'])",
+          "status": {
+            ".validate": "newData.val() === 'open' || newData.val() === 'countdown' || newData.val() === 'revealed'"
+          },
+          "clue": {
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "countdown": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          }
+        },
+        "guesses": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          "$key": {
+            "$team": {
+              "$n": {
+                ".write": "auth != null && !data.exists() && newData.exists() && root.child('games').child($code).child('kendis/key').val() === $key && root.child('games').child($code).child('kendis/status').val() === 'open' && root.child('games').child($code).child('state/paused').val() !== true && root.child('games').child($code).child('players').child(newData.child('by').val()).child('uid').val() === auth.uid && root.child('games').child($code).child('teamOf').child(newData.child('by').val()).val() === $team && ($n === '0' || ($n === '1' && data.parent().child('0').exists()) || ($n === '2' && data.parent().child('1').exists()))",
+                ".validate": "newData.hasChildren(['text', 'by', 'clue', 'at']) && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 60 && newData.child('clue').val() === root.child('games').child($code).child('kendis/clue').val() && newData.child('at').val() <= now"
+              }
+            }
+          }
+        },
+        "verdicts": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          "$key": {
+            "$team": {
+              "$n": {
+                ".validate": "newData.hasChildren(['ok', 'points']) && newData.child('ok').isBoolean() && newData.child('points').isNumber()"
+              }
+            }
+          }
+        },
+        "sted": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['key', 'index', 'status'])",
+          "status": {
+            ".validate": "newData.val() === 'open' || newData.val() === 'revealed'"
+          },
+          "endsAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "remaining": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          }
+        },
+        "forbind": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['key', 'index', 'status'])",
+          "status": {
+            ".validate": "newData.val() === 'open' || newData.val() === 'countdown' || newData.val() === 'revealed'"
+          }
+        },
+        "links": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          "$key": {
+            "$character": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && root.child('games').child($code).child('forbind/key').val() === $key && root.child('games').child($code).child('forbind/status').val() === 'open' && root.child('games').child($code).child('state/paused').val() !== true",
+              ".validate": "newData.hasChildren(['pairs', 'at'])",
+              "pairs": {
+                "$left": {
+                  ".validate": "newData.isString() && newData.val().length <= 12"
+                }
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "news": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          "$key": {
+            ".validate": "newData.hasChildren(['at', 'lines'])",
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "lines": {
+              "$n": {
+                ".validate": "newData.isString() && newData.val().length <= 200"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "pins": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          "$key": {
+            "$character": {
+              ".write": "auth != null && newData.exists() && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && root.child('games').child($code).child('sted/key').val() === $key && root.child('games').child($code).child('sted/status').val() === 'open' && root.child('games').child($code).child('sted/endsAt').isNumber() && now <= root.child('games').child($code).child('sted/endsAt').val() + 1500",
+              ".validate": "newData.hasChildren(['lat', 'lng'])",
+              "lat": {
+                ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+              },
+              "lng": {
+                ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
         }
+      }
+    },
+    "content": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
+    },
+    "secrets": {
+      "$code": {
+        ".read": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+        ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
       }
     }
   }

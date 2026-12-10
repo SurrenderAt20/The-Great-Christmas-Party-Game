@@ -3,3 +3,14 @@
 *-debug.log
 node_modules/
 .claude/
+
+# Kendisser: the answers and pictures stay out of the public repo.
+content/kendisser.json
+content/steder.json
+content/forbind.json
+public/img/kendis/
+public/img/steder/
+public/img/forbind/
+
+# Written on every deploy by scripts/version.mjs.
+public/version.json

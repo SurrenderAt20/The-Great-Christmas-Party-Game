@@ -1,0 +1,24 @@
+[
+  {
+    "title": "Navnet på brættet, fx Flag",
+    "pairs": [
+      {
+        "left": {
+          "image": "img/forbind/et-neutralt-filnavn.jpg"
+        },
+        "right": {
+          "text": "Danmark"
+        }
+      },
+      {
+        "left": {
+          "text": "En kasse kan have tekst"
+        },
+        "right": {
+          "text": "eller et billede",
+          "image": "img/forbind/andet-filnavn.jpg"
+        }
+      }
+    ]
+  }
+]

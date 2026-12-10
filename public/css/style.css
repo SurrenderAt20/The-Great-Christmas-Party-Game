@@ -323,6 +323,14 @@ code { font-size: 13px; word-break: break-all; }
 .peek div { display: grid; grid-template-columns: 64px 1fr; gap: var(--s3); }
 .peek dt { color: var(--frost); }
 .peek dd { font-weight: 700; }
+.chapter-nav { display: grid; gap: var(--s3); }
+.chapter-nav h3 { font-size: 1rem; color: var(--frost); font-weight: 600; }
+.chapter-list { list-style: none; display: grid; gap: var(--s1); padding: 0; margin: 0; }
+.chapter-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3);
+  min-height: var(--h1); padding: var(--s2) var(--s4); border-radius: var(--r1); background: var(--pine-3); }
+.chapter-row.current { outline: 2px solid var(--gold); }
+.chapter-now { color: var(--gold); font-weight: 700; white-space: nowrap; }
+.chapter-nav > .secondary { min-height: var(--h2); }
 .text-actions { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 
 /* Team cards: same card for lobby and game. */
@@ -669,3 +677,426 @@ code { font-size: 13px; word-break: break-all; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Kender du typen ---------- */
+
+.clue-no { display: block; color: var(--gold); font-weight: 700; font-size: 14px; }
+
+/* Big screen: the blurred picture on the left, the clues and the teams on the right. */
+.stage.kendis-stage {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4vw;
+  max-width: none;
+  min-height: 0;
+}
+.stage.kendis-stage:not(:has(.kendis-photo)) { display: grid; grid-template-columns: none; align-self: center; max-width: 70vw; }
+.kendis-photo {
+  position: relative;
+  height: 100%;
+  aspect-ratio: 3 / 4;
+  margin: 0;
+  border-radius: var(--r3);
+  overflow: hidden;
+  background: var(--pine-2);
+  box-shadow: 0 0 0 4px var(--pine-3), 0 3vh 6vh rgba(0, 0, 0, .35);
+}
+.kendis-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  /* Blurred enough that the face can't be recognised; scaled so the soft edges stay outside. */
+  filter: blur(2.2vw) saturate(.85);
+  transform: scale(1.25);
+  transition: filter 1.8s cubic-bezier(.2, .7, .2, 1), transform 1.8s cubic-bezier(.2, .7, .2, 1);
+}
+.kendis-photo.empty img { visibility: hidden; }
+.kendis-photo.revealed { box-shadow: 0 0 0 6px var(--gold), 0 0 12vh rgba(232, 181, 71, .45); }
+.kendis-photo.revealed img { filter: none; transform: scale(1); }
+.kendis-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 26vh;
+  line-height: 1;
+  text-shadow: .05em .05em 0 var(--cranberry);
+}
+.kendis-count.tick { animation: tick .9s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes tick {
+  from { transform: scale(1.35); opacity: .2; }
+  to { transform: scale(1); opacity: 1; }
+}
+.kendis-name {
+  position: absolute;
+  left: 1.4vw;
+  right: 1.4vw;
+  bottom: 2.4vh;
+  justify-self: start;
+  width: fit-content;
+  padding: 1vh 1.4vw .7vh;
+  border-radius: var(--r1);
+  background: var(--gold);
+  color: var(--pine);
+  font-family: var(--display);
+  font-size: clamp(28px, 3.4vw, 80px);
+  line-height: 1.05;
+  transform: rotate(-3deg);
+  box-shadow: 0 .8vh 0 var(--gold-deep);
+  animation: answer-in .6s 1.2s cubic-bezier(.2, .9, .3, 1.3) backwards;
+}
+
+.kendis-side { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 2.6vh; min-height: 0; }
+.kendis-head { display: grid; gap: .6vh; }
+.kendis-kicker { color: var(--frost); font-weight: 600; font-size: clamp(16px, 1.5vw, 32px); }
+/* A rule for this type only, e.g. "Gæt kun fornavnet". Gold, so nobody misses it. */
+.kendis-hint {
+  justify-self: start;
+  width: fit-content;
+  margin-top: .8vh;
+  padding: .5vh 1vw .4vh;
+  border-radius: var(--r1);
+  background: var(--gold);
+  color: var(--pine);
+  font-weight: 700;
+  font-size: clamp(16px, 1.5vw, 34px);
+}
+/* On the phone gold boxes are buttons, so the rule is plain gold text instead. */
+.kendis-phone .kendis-hint { margin: 0; padding: 0; background: none; color: var(--gold); font-size: 17px; }
+.kendis-title {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: clamp(34px, 4vw, 96px);
+  line-height: .95;
+  text-shadow: .05em .05em 0 var(--cranberry);
+}
+
+.clues { display: grid; align-content: start; gap: 1.2vh; min-height: 0; overflow: hidden; }
+.clue {
+  display: grid;
+  gap: .3vh;
+  padding: 1.1vh 1.4vw;
+  border-left: .4vw solid var(--gold);
+  border-radius: var(--r2);
+  background: var(--pine-2);
+}
+.clue .clue-no { font-size: clamp(13px, 1.15vw, 26px); }
+/* --clue-scale is lowered by screen.js when four long clues don't fit. */
+.clue-text { font-size: calc(clamp(20px, 2.1vw, 48px) * var(--clue-scale, 1)); font-weight: 600; line-height: 1.22; }
+.clue.waiting { border: 2px dashed var(--pine-3); background: none; }
+.clue.waiting .clue-no { color: var(--frost); opacity: .6; }
+.clue.new { animation: clue-in .7s cubic-bezier(.2, .9, .3, 1.15); }
+@keyframes clue-in {
+  0% { transform: translateX(-2vw); opacity: 0; box-shadow: none; }
+  40% { box-shadow: 0 0 0 4px var(--gold); }
+  100% { transform: none; opacity: 1; box-shadow: none; }
+}
+
+.kendis-teams { display: flex; flex-wrap: wrap; gap: 1vw; }
+.kendis-team {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  padding: 1.1vh 1.2vw;
+  border-left: .4vw solid var(--team);
+  border-radius: var(--r2);
+  background: var(--pine-2);
+  font-size: clamp(14px, 1.35vw, 30px);
+}
+.kendis-team-name { font-weight: 700; }
+.kendis-team.is-right { background: var(--team); color: var(--pine); }
+.guess-dots { display: inline-flex; gap: .4vw; }
+.guess-dot { width: 1.1vw; height: 1.1vw; border: 2px solid var(--frost); border-radius: 50%; }
+.guess-dot.wrong { border-color: var(--cranberry); background: var(--cranberry); }
+.guess-dot.pending { background: var(--frost); animation: pulse 1s ease-in-out infinite alternate; }
+.guess-dot.right { border-color: var(--pine); background: var(--pine); }
+.kendis-team.is-right .guess-dot { border-color: var(--pine); }
+.kendis-team-note { color: var(--frost); font-weight: 600; }
+.kendis-team-note.right { color: var(--pine); font-family: var(--display); }
+@keyframes pulse { to { opacity: .35; } }
+
+/* Phone */
+.phone-clues { display: grid; gap: var(--s3); }
+.phone-clue {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border-left: 4px solid var(--gold);
+  border-radius: var(--r2);
+  background: var(--pine-2);
+}
+.phone-clue p { font-weight: 600; }
+.phone-clue.latest { background: var(--pine-3); }
+.k-status:empty { display: none; }
+/* When the answer is shown, it goes above the clues so nobody has to scroll for it. */
+.kendis-phone.revealed .page-head { order: -3; }
+.kendis-phone.revealed .team-line { order: -2; }
+.kendis-phone.revealed .k-status { order: -1; }
+.k-status { display: grid; gap: var(--s3); }
+.k-big { font-family: var(--display); font-size: 32px; line-height: 1.05; }
+.k-big.right { color: var(--gold); }
+.k-reveal-img { width: min(56vw, 240px); aspect-ratio: 3 / 4; border-radius: var(--r2); object-fit: cover; box-shadow: 0 0 0 4px var(--gold); }
+.guess-form { display: grid; gap: var(--s3); }
+.guess-form input { font-size: 19px; }
+.guess-list { display: grid; gap: var(--s2); }
+.guess-list:empty { display: none; }
+.guess {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r1);
+  background: var(--pine-2);
+}
+.guess-text { font-weight: 700; overflow-wrap: anywhere; }
+.guess-meta { grid-column: 1; color: var(--frost); font-size: 15px; }
+.guess-verdict { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-weight: 700; }
+.guess.wrong .guess-verdict { color: var(--cranberry-light); }
+.guess.right { background: var(--gold); color: var(--pine); }
+.guess.right .guess-meta { color: var(--pine); }
+.guess.pending .guess-verdict { color: var(--frost); }
+
+/* Admin */
+.kendis-admin { display: grid; gap: var(--s4); padding-top: var(--s5); border-top: 1px solid var(--pine-3); }
+.kendis-admin > .primary, .kendis-admin > .secondary { width: 100%; }
+.kendis-answer { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: var(--s4); }
+.kendis-answer img { width: 64px; height: 84px; border-radius: 8px; object-fit: cover; object-position: 50% 15%; }
+.kendis-answer-name { font-family: var(--display); font-size: 24px; line-height: 1.1; }
+.admin-clues { display: grid; gap: var(--s2); }
+.admin-clues li { padding: var(--s2) var(--s3); border-radius: var(--r1); background: var(--pine-3); color: var(--frost); }
+.admin-clues li.shown { border-left: 4px solid var(--gold); color: var(--snow); }
+.admin-clues .clue-no { font-size: 13px; }
+.admin-clues li:not(.shown) .clue-no { color: var(--frost); }
+.admin-guesses { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); border-left: 4px solid var(--team); border-radius: var(--r1); background: var(--pine-3); }
+.admin-guesses-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); font-weight: 700; }
+.admin-guesses ul { display: grid; gap: var(--s2); }
+.admin-guess { display: grid; grid-template-columns: 1fr auto; column-gap: var(--s3); }
+.admin-guess-text { font-weight: 700; overflow-wrap: anywhere; }
+.admin-guess.wrong .admin-guess-text { color: var(--cranberry-light); }
+.admin-guess.right .admin-guess-text { color: var(--gold); }
+.admin-guess-meta { grid-column: 1; color: var(--frost); font-size: 14px; }
+.admin-guess .text-button { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+
+/* ---------- Hvor i verden? ---------- */
+
+/* Big screen: the photo (later the map) on the left, the clock and the players on the right. */
+.stage.sted-stage {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 560px);
+  gap: 3vw;
+  justify-items: stretch;
+  max-width: none;
+  min-height: 0;
+}
+.stage.sted-stage:not(:has(.sted-main)) { display: grid; grid-template-columns: none; align-self: center; max-width: 70vw; }
+.sted-main { position: relative; min-height: 0; border-radius: var(--r3); overflow: hidden; background: var(--pine-2); }
+.sted-photo { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* MapLibre makes its container position: relative; this must win so the map fills the frame. */
+.sted-main .sted-map { position: absolute; inset: 0; }
+.sted-side { display: flex; flex-direction: column; gap: 3vh; min-height: 0; }
+.sted-timer {
+  font-family: var(--display);
+  font-size: 18vh;
+  line-height: .9;
+  text-shadow: .05em .05em 0 var(--cranberry);
+}
+.sted-timer.hurry { color: var(--cranberry-light); animation: pulse .5s ease-in-out infinite alternate; }
+.sted-reveal { display: grid; gap: var(--s3); justify-items: start; }
+.sted-note { font-size: clamp(18px, 1.5vw, 34px); line-height: 1.25; color: var(--snow); max-width: 24ch; }
+.sted-answer {
+  align-self: flex-start;
+  padding: 1vh 1.2vw .7vh;
+  border-radius: var(--r1);
+  background: var(--gold);
+  color: var(--pine);
+  font-family: var(--display);
+  font-size: clamp(24px, 2.4vw, 56px);
+  line-height: 1.05;
+  transform: rotate(-2deg);
+  box-shadow: 0 .8vh 0 var(--gold-deep);
+  animation: answer-in .6s cubic-bezier(.2, .9, .3, 1.3);
+}
+.sted-players { display: grid; align-content: start; gap: 1vh; min-height: 0; overflow: hidden; }
+.sted-player {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .9vw;
+  padding: .8vh 1vw;
+  border-left: .4vw solid var(--team);
+  border-radius: var(--r2);
+  background: var(--pine-2);
+  font-size: clamp(14px, 1.3vw, 30px);
+}
+.sted-player.result { grid-template-columns: 2.2vw auto minmax(0, 1fr) auto auto; }
+.sted-player img { width: 5vh; height: 5vh; border-radius: 50%; object-fit: cover; object-position: 50% 10%; }
+.sted-player-name { font-weight: 700; }
+.sted-player-note { color: var(--frost); font-weight: 600; white-space: nowrap; }
+.sted-player.placed .sted-player-note { color: var(--gold); }
+.sted-rank { font-family: var(--display); color: var(--frost); }
+.sted-points { font-family: var(--display); color: var(--gold); min-width: 2ch; text-align: right; }
+.sted-player.scored { background: var(--pine-3); }
+
+/* Pins on the map: a face for a player, gold with the name for the answer. */
+.pin {
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--pin, var(--gold));
+  border-radius: 50%;
+  overflow: visible;
+  background: var(--pine);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+}
+.pin img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 10%; }
+.pin-answer { width: 26px; height: 26px; border: 4px solid var(--snow); background: var(--gold); }
+.pin-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  padding: 4px 10px 2px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--pine);
+  font-family: var(--display);
+  font-size: 15px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: 0 3px 0 var(--gold-deep);
+}
+.sted-map .pin { width: 6vh; height: 6vh; }
+.sted-map .pin-answer { width: 3.4vh; height: 3.4vh; }
+.sted-map .pin-label { font-size: clamp(16px, 1.6vw, 36px); }
+
+/* Phone */
+.sted-phone-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.s-timer { font-family: var(--display); font-size: 34px; line-height: 1; }
+.s-timer.hurry { color: var(--cranberry-light); }
+.sted-thumb {
+  flex: none;
+  width: 104px;
+  height: 70px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r1);
+  overflow: hidden;
+  background: var(--pine-2);
+  box-shadow: 0 0 0 2px var(--frost);
+}
+.sted-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* Tap the small photo to see it big; tap again to go back to the map. */
+.photo-open .sted-thumb {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: rgba(14, 42, 34, .96);
+  box-shadow: none;
+}
+.photo-open .sted-thumb img { object-fit: contain; }
+.phone-map { height: clamp(300px, 58dvh, 640px); border-radius: var(--r2); overflow: hidden; background: #e8edf0; }
+.sted-phone .k-status:empty { display: none; }
+
+/* ---------- Hvad hører sammen? ---------- */
+/* Two columns of boxes with room for the strings between them. Each box has a knob where the
+   string is tied: on the right edge of the left boxes, on the left edge of the right boxes. */
+.fb-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(56px, 26%) minmax(0, 1fr);
+}
+.fb-col { display: grid; grid-template-rows: repeat(var(--rows), 1fr); gap: var(--s2); margin: 0; padding: 0; list-style: none; }
+.fb-left { grid-column: 1; }
+.fb-right { grid-column: 3; }
+.fb-col li { display: grid; min-height: 0; }
+.fb-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: var(--s1);
+  min-height: 60px;
+  padding: var(--s2);
+  border: 2px solid var(--pine-3);
+  border-radius: var(--r1);
+  background: var(--pine-2);
+  color: var(--snow);
+  font: inherit;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.fb-box img { display: block; max-width: 100%; max-height: 44px; object-fit: contain; pointer-events: none; }
+.fb-box.has-image.has-text img { max-height: 32px; }
+.fb-text { overflow-wrap: anywhere; }
+.fb-box::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--pine);
+  border-radius: 50%;
+  background: var(--pine-3);
+  transform: translateY(-50%);
+}
+.fb-left .fb-box::after { right: -9px; }
+.fb-right .fb-box::after { left: -9px; }
+.fb-box.linked::after { background: var(--c); }
+.fb-box.linked { border-color: var(--pine-3); }
+.fb-box.selected { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(232, 181, 71, .35); }
+.fb-box:disabled { opacity: 1; cursor: default; }
+.fb-strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fb-string { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; }
+.fb-string.draft { stroke-dasharray: 2 8; }
+.fb-string.right { stroke: #7ad3a0; }
+.fb-string.wrong { stroke: var(--cranberry-light); stroke-dasharray: 6 8; opacity: .8; }
+.fb-string.answer { stroke: var(--gold); stroke-width: 3; stroke-dasharray: 2 7; }
+.fb-string.answer.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: fb-draw .9s ease-out forwards; }
+.fb-string.answer.draw:nth-child(2) { animation-delay: .25s; }
+.fb-string.answer.draw:nth-child(3) { animation-delay: .5s; }
+.fb-string.answer.draw:nth-child(4) { animation-delay: .75s; }
+.fb-string.answer.draw:nth-child(5) { animation-delay: 1s; }
+.fb-string.answer.draw:nth-child(6) { animation-delay: 1.25s; }
+.fb-string.answer.draw:nth-child(n+7) { animation-delay: 1.5s; }
+@keyframes fb-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .fb-string.answer.draw { animation: none; stroke-dashoffset: 0; } }
+
+/* Phone */
+.forbind-phone .fb-board { margin-block: var(--s2); }
+.forbind-phone #f-check { position: sticky; bottom: var(--s4); }
+.forbind-phone.revealed .k-status { order: -1; }
+.forbind-phone .k-status:empty { display: none; }
+
+/* Big screen: the board takes the space the photo has in "Hvor i verden?". */
+.sted-main.fb-main { overflow: visible; background: none; display: grid; align-items: center; }
+.forbind-stage .fb-board { height: 100%; max-height: 74vh; }
+.forbind-stage .fb-col { gap: 1.4vh; }
+.forbind-stage .fb-box { min-height: 0; padding: 1vh 1vw; border-width: .25vh; font-size: clamp(16px, 1.7vw, 40px); }
+.forbind-stage .fb-box img { max-height: 7vh; }
+.forbind-stage .fb-box.has-image.has-text img { max-height: 5vh; }
+.forbind-stage .fb-box::after { width: 1.6vh; height: 1.6vh; }
+.forbind-stage .fb-left .fb-box::after { right: -1vh; }
+.forbind-stage .fb-right .fb-box::after { left: -1vh; }
+.forbind-stage .fb-string { stroke-width: .6vh; }
+.forbind-stage .fb-string.answer { stroke-dasharray: none; }
+.forbind-stage .fb-string.answer.draw { stroke-dasharray: 1; }
+
+/* Admin */
+.fb-admin-pairs { display: grid; gap: var(--s1); margin: 0; padding: 0; list-style: none; }
+.fb-admin-pairs li { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--s3);
+  padding: var(--s2) var(--s3); border-radius: var(--r1); background: var(--pine-3); }
+.fb-admin-pairs li > span:nth-child(2) { color: var(--frost); font-size: 13px; }
+.fb-admin-pairs span { display: flex; align-items: center; gap: var(--s2); overflow-wrap: anywhere; }
+.fb-thumb { width: 36px; height: 24px; object-fit: contain; }
+/* The side column is narrow: long round titles get a size that fits, and break as a last resort. */
+.sted-side .kendis-title { font-size: clamp(26px, 2.8vw, 68px); overflow-wrap: break-word; hyphens: auto; }

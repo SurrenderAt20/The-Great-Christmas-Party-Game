@@ -1,0 +1,577 @@
+/* The Great Christmas Party Game – the big screen, "Papirklip".
+   A Danish julefrokost in red and white paper. Julerød is the room, white paper is everything you
+   read, ink is the text on it. Gran (green) only marks a right answer, lys (gold) only the one
+   button. The people sit at the table on folded place cards, the rounds are sheets of paper.
+   Everything is sized from the screen height, so it looks the same on any 16:9 TV.
+   The phones and the admin use style.css. */
+
+:root {
+  --julerod: #b5162b;
+  --bord: #96101f;
+  --bord-kant: #7f0c1a;
+  --papir: #fcfbf7;
+  --papir-skygge: #ece7df;
+  --blaek: #2a0f14;
+  --blaek-svag: #8a6f72;
+  --gran: #1f4a3a;
+  --lys: #f2c14e;
+
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --tekst: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+
+  --paper-shadow: inset 0 .35vh 0 #fff, 0 .25vh 0 rgba(60, 0, 10, .25), 0 2.2vh 3.4vh -1vh rgba(40, 0, 8, .55);
+  --pad-x: 5vw;
+  --pad-bottom: 3.4vh;
+  --foot: 6vh;
+  --gap: 4vh;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--julerod);
+  color: var(--papir);
+  font-family: var(--tekst);
+  font-size: 2.6vh;
+  line-height: 1.3;
+}
+h1, h2, h3, p, ol, ul, figure { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: .4vh solid var(--lys); outline-offset: .4vh; }
+.defs { position: absolute; }
+
+/* Paper: a card standing on the table. The fold catches the light at the top. */
+.paper {
+  position: relative;
+  background: linear-gradient(180deg, #fff 0%, var(--papir) 18%, var(--papir) 82%, var(--papir-skygge) 100%);
+  color: var(--blaek);
+  border-radius: .4vh;
+  box-shadow: var(--paper-shadow);
+}
+
+.text-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--papir);
+  font-size: 2vh;
+  text-decoration: underline;
+  text-underline-offset: .3em;
+  opacity: .7;
+}
+.primary {
+  padding: 2.2vh 3vw 2vh;
+  border: 0;
+  border-radius: .6vh;
+  background: var(--lys);
+  color: var(--blaek);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 5vh;
+  line-height: 1;
+  text-transform: uppercase;
+  box-shadow: 0 .5vh 0 #b98a1c, 0 2vh 3vh -1vh rgba(40, 0, 8, .5);
+}
+.primary:active { transform: translateY(.3vh); box-shadow: 0 .2vh 0 #b98a1c; }
+
+/* ---------- The frame ---------- */
+
+.screen {
+  position: relative;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) var(--foot);
+  grid-template-areas: "head head" "main main" "foot chips";
+  column-gap: 3vw;
+  row-gap: var(--gap);
+  padding: 5vh var(--pad-x) var(--pad-bottom);
+}
+.screen:not([data-view="lobby"]) {
+  grid-template-rows: minmax(0, 1fr) var(--foot);
+  grid-template-areas: "main main" "foot chips";
+}
+.screen:not([data-view="lobby"]) .screen-head { display: none; }
+.screen > * { position: relative; z-index: 1; min-height: 0; }
+.screen-head { grid-area: head; }
+.lineup, .stage, .scores { grid-area: main; }
+.screen-foot { grid-area: foot; }
+.team-chips { grid-area: chips; }
+
+/* The table the place cards stand on: in the lobby and under the scores. */
+.screen[data-view="lobby"]::before,
+.screen[data-view="scores"]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 0;
+  height: calc(var(--pad-bottom) + var(--foot) + var(--gap) + 7vh);
+  background: linear-gradient(180deg, var(--bord-kant) 0, var(--bord) 1.4vh);
+}
+.screen[data-view="scores"]::before { height: calc(var(--pad-bottom) + var(--foot) + var(--gap) + 8vh + 3vh + 7vh); }
+
+.screen-foot { display: flex; align-items: center; gap: 2.4vw; }
+.status { font-size: 3.2vh; font-weight: 700; }
+.code-chip { font-size: 2.6vh; opacity: .8; }
+.screen-foot .text-button { margin-left: auto; }
+.screen[data-view="lobby"] .code-chip { display: none; }
+
+/* ---------- Lobby ---------- */
+
+.screen-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 4vw; }
+.brand { display: flex; align-items: flex-start; gap: 2.4vw; }
+.brand-heart { flex: none; width: 17vh; height: 21vh; margin-top: -1.5vh; color: var(--papir); }
+.screen-title {
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: min(12.4vh, 6.6vw);
+  line-height: .84;
+  text-transform: uppercase;
+}
+
+/* The place card with the game code. */
+.join-box {
+  flex: none;
+  width: min(37vw, 72vh);
+  padding: 3.2vh 2.4vw 2.4vh;
+  transform: rotate(1.6deg);
+}
+.join-step { font-size: 2.6vh; line-height: 1.35; }
+.join-step strong { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.game-code {
+  margin-top: .6vh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24vh;
+  line-height: .8;
+  letter-spacing: .02em;
+  color: var(--julerod);
+}
+
+/* A seat: a place card that lies flat on the table until someone takes it, then folds up. */
+.lineup {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1.8vw;
+  padding-top: 3vh;
+}
+.slot {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  min-height: 0;
+  padding: 1.2vh 1.2vh 1.6vh;
+  transform-origin: 50% 100%;
+  transform: perspective(90vh) rotateX(76deg);
+  transition: transform .9s cubic-bezier(.25, 1.5, .45, 1);
+}
+.slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 50% 8%;
+  filter: grayscale(1) contrast(.7);
+  opacity: .35;
+  transition: filter .6s .3s, opacity .6s .3s;
+}
+.slot-name { margin-top: .6vh; font-family: var(--display); font-weight: 900; font-size: 6.4vh; line-height: .95; color: var(--blaek-svag); }
+.team-badge { display: flex; align-items: center; gap: .6vw; min-width: 0; font-size: 2.2vh; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.team-badge::before, .team-chip::before { content: ""; flex: none; width: 1.6vh; height: 1.6vh; border-radius: .2vh; background: var(--team); box-shadow: inset 0 0 0 .2vh rgba(42, 15, 20, .35); }
+.slot.claimed { transform: perspective(90vh) rotateX(0deg); }
+.slot.claimed img { filter: none; opacity: 1; }
+.slot.claimed .slot-name { color: var(--blaek); }
+
+/* The teams you can join, as small paper tags on the table. */
+.team-chips { display: flex; align-items: center; gap: 1.2vw; }
+.team-chip { display: flex; align-items: center; gap: .7vw; padding: .8vh 1vw; font-size: 2.3vh; }
+.team-chip-name { font-weight: 700; white-space: nowrap; }
+.team-chip-faces { display: flex; }
+.team-chip-faces img { width: 3.4vh; height: 3.4vh; border-radius: 50%; object-fit: cover; object-position: 50% 10%; box-shadow: 0 0 0 .25vh var(--papir); }
+.team-chip-faces img + img { margin-left: -1vh; }
+.team-chip-count { color: var(--blaek-svag); font-weight: 700; }
+
+/* ---------- Title screens ---------- */
+
+.stage.title-stage { align-self: center; display: grid; justify-items: start; gap: 4vh; }
+.stage-kicker { font-size: 3vh; font-weight: 700; opacity: .85; }
+.stage-title {
+  max-width: 90vw;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 17vh;
+  line-height: .86;
+  text-transform: uppercase;
+}
+.stage-text { max-width: 32ch; font-size: 4.6vh; line-height: 1.25; }
+.stage-answer {
+  padding: 1.6vh 1.6vw 1.2vh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 8vh;
+  line-height: .9;
+  color: var(--julerod);
+  transform: rotate(-2deg);
+  animation: label-in .5s cubic-bezier(.2, .9, .3, 1.3) backwards;
+}
+
+/* A chapter: the number is the picture. */
+.stage.chapter-stage { grid-template-columns: auto minmax(0, 1fr); align-items: end; column-gap: 5vw; }
+.chapter-title { display: grid; font-family: var(--display); font-weight: 900; text-transform: uppercase; }
+.chapter-title span { font-size: 9vh; line-height: .9; }
+.chapter-title b { margin-top: 7vh; font-size: 60vh; line-height: .74; letter-spacing: -.02em; }
+.chapter-stage .stage-text { padding-bottom: 1vh; font-size: 5vh; }
+
+@keyframes label-in {
+  from { transform: rotate(-2deg) scale(.6); opacity: 0; }
+  to { transform: rotate(-2deg) scale(1); opacity: 1; }
+}
+
+/* ---------- Kender du typen ---------- */
+
+.stage.kendis-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27vw;
+  gap: 3.4vw;
+}
+/* The sheet has pinking-shear edges at the top and bottom; its shadow sits on the wrapper. */
+.sheet-wrap {
+  position: relative;
+  min-height: 0;
+  transform: rotate(-.5deg);
+  filter: drop-shadow(0 .3vh 0 rgba(60, 0, 10, .3)) drop-shadow(0 2.4vh 2.6vh rgba(40, 0, 8, .45));
+}
+.sheet {
+  --z: 1.3vh;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  gap: 2.6vw;
+  padding: 5.6vh 2.6vw 5.2vh;
+  background: var(--papir);
+  color: var(--blaek);
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--z)) 51% repeat-x;
+          mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--z)) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--z)) 51% repeat-x;
+}
+.kendis-photo {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: .4vh;
+  background: #e9e2da;
+}
+.kendis-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  /* Blurred enough that the face can't be recognised; scaled so the soft edges stay outside. */
+  filter: blur(2.4vh) saturate(.85);
+  transform: scale(1.25);
+  transition: filter 1.8s cubic-bezier(.2, .7, .2, 1), transform 1.8s cubic-bezier(.2, .7, .2, 1);
+}
+.kendis-photo.empty img { visibility: hidden; }
+.kendis-photo.revealed img { filter: none; transform: scale(1); }
+.kendis-name {
+  position: absolute;
+  left: 1.4vw;
+  right: 1.4vw;
+  bottom: 2.4vh;
+  width: fit-content;
+  padding: 1.2vh 1.2vw .9vh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 6vh;
+  line-height: .9;
+  text-transform: uppercase;
+  color: var(--julerod);
+  transform: rotate(-2deg);
+  animation: label-in .6s 1.2s cubic-bezier(.2, .9, .3, 1.3) backwards;
+}
+
+.kendis-side { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 3.4vh; min-height: 0; }
+.kendis-head { display: grid; justify-items: start; gap: 1.2vh; }
+.sheet .kendis-head { padding-right: 17vh; }
+.kendis-title { font-family: var(--display); font-weight: 900; font-size: 8.4vh; line-height: .86; text-transform: uppercase; }
+.kendis-kicker { font-size: 2.6vh; font-weight: 700; }
+.sheet .kendis-kicker { color: var(--julerod); }
+/* A rule for this type only, e.g. "Gæt kun fornavnet". */
+.kendis-hint { padding: .5vh .8vw .4vh; border-radius: .3vh; background: var(--gran); color: var(--papir); font-size: 2.6vh; font-weight: 700; }
+
+.clues { display: grid; align-content: start; gap: 2.4vh; min-height: 0; overflow: hidden; }
+.clue { display: grid; grid-template-columns: 5.4vh minmax(0, 1fr); column-gap: 1.2vw; align-items: baseline; }
+.clue-no { font-family: var(--display); font-weight: 900; font-size: 6.4vh; line-height: .8; color: var(--julerod); }
+/* --clue-scale is lowered by screen.js when four long clues don't fit. */
+.clue-text { font-size: calc(3.3vh * var(--clue-scale, 1)); line-height: 1.28; }
+.clue.waiting .clue-no { color: #e2d6d2; }
+.clue.waiting::after { content: ""; width: 78%; height: 3.3vh; border-bottom: .3vh dotted #cdbfbb; }
+.clue.new .clue-text { animation: write .8s ease-out both; }
+@keyframes write {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+/* What a right answer is worth right now, and later the countdown: a round sticker on the sheet. */
+.worth {
+  position: absolute;
+  top: -2.4vh;
+  right: -3vh;
+  z-index: 2;
+  width: 23vh;
+  height: 23vh;
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  text-align: center;
+  transform: rotate(-7deg);
+}
+.worth b { font-family: var(--display); font-weight: 900; font-size: 15vh; line-height: .78; color: var(--julerod); }
+.worth span { font-size: 2.3vh; font-weight: 700; line-height: 1.15; }
+.worth.tick b { animation: tick .7s cubic-bezier(.2, .9, .3, 1.3); }
+@keyframes tick {
+  from { transform: scale(1.4); opacity: .2; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* The teams: a place card each, with a heart for every guess. */
+.kendis-teams {
+  --face: min(11vh, calc((80vh - (var(--n, 2) - 1) * 2.4vh) / var(--n, 2) - 3.4vh));
+  display: grid;
+  align-content: center;
+  gap: 2.4vh;
+  min-height: 0;
+}
+.team-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.2vw;
+  padding: 1.7vh 1.2vw;
+  box-shadow: inset .5vw 0 0 var(--team), var(--paper-shadow);
+}
+.faces { display: flex; }
+.team-card .faces img { width: calc(var(--face) * .82); height: var(--face); object-fit: cover; object-position: 50% 8%; border-radius: .4vh; }
+.team-card .faces img + img { margin-left: calc(var(--face) * -.28); box-shadow: -.4vh 0 0 var(--papir); }
+.team-card-text { display: grid; gap: .6vh; min-width: 0; }
+.team-card-name { font-family: var(--display); font-weight: 900; font-size: min(5.8vh, calc(var(--face) * .52)); line-height: .9; overflow-wrap: anywhere; }
+.guesses { display: flex; gap: .5vw; }
+.guesses svg { width: calc(var(--face) * .42); height: calc(var(--face) * .47); color: var(--blaek); }
+.guesses .used { opacity: .18; filter: grayscale(1); }
+.guesses .pending { animation: pulse .7s ease-in-out infinite alternate; }
+.team-note { font-size: 2.2vh; font-weight: 700; color: var(--blaek-svag); }
+.team-note.right { font-family: var(--display); font-weight: 900; font-size: min(5.8vh, calc(var(--face) * .52)); line-height: .9; color: var(--gran); }
+.team-card.is-right { box-shadow: inset .5vw 0 0 var(--team), inset 0 0 0 .5vh var(--gran), var(--paper-shadow); }
+.team-card.is-out .faces, .team-card.is-out .team-card-name { opacity: .4; filter: grayscale(1); }
+@keyframes pulse { to { opacity: .3; } }
+
+/* ---------- Hvor i verden? and Hvad hører sammen? ---------- */
+
+.stage.sted-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27vw;
+  gap: 3.4vw;
+}
+/* The photo is a print on paper; later the map takes its place. */
+.sted-main { position: relative; min-height: 0; padding: 1.6vh; transform: rotate(-.4deg); }
+.sted-photo { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* MapLibre makes its container position: relative; this must win so the map fills the print. */
+.sted-main .sted-map { position: absolute; inset: 1.6vh; border-radius: .3vh; overflow: hidden; }
+.sted-side { display: flex; flex-direction: column; gap: 3vh; min-height: 0; }
+.sted-side .kendis-title { font-size: 7.4vh; overflow-wrap: break-word; hyphens: auto; }
+.sted-side .kendis-kicker { opacity: .85; }
+.sted-timer { font-family: var(--display); font-weight: 900; font-size: 24vh; line-height: .78; }
+.sted-timer.hurry { color: var(--lys); animation: pulse .5s ease-in-out infinite alternate; }
+.sted-reveal { display: grid; justify-items: start; gap: 2vh; }
+.sted-answer {
+  padding: 1.4vh 1.2vw 1vh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 6vh;
+  line-height: .9;
+  text-transform: uppercase;
+  color: var(--julerod);
+  transform: rotate(-2deg);
+  animation: label-in .6s cubic-bezier(.2, .9, .3, 1.3) backwards;
+}
+.sted-note { max-width: 30ch; font-size: 2.6vh; line-height: 1.3; }
+
+.sted-players { display: grid; align-content: start; gap: 1.2vh; min-height: 0; overflow: hidden; }
+.sted-player {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1vw;
+  padding: .8vh 1vw .8vh 1.2vw;
+  box-shadow: inset .5vw 0 0 var(--team), var(--paper-shadow);
+}
+.sted-player.result { grid-template-columns: 3vh auto minmax(0, 1fr) auto auto; }
+.sted-player img { width: 5.4vh; height: 6.4vh; border-radius: .3vh; object-fit: cover; object-position: 50% 8%; }
+.sted-player-name { font-family: var(--display); font-weight: 900; font-size: 4vh; line-height: 1; }
+.sted-player-note { font-size: 2.2vh; font-weight: 700; color: var(--blaek-svag); white-space: nowrap; }
+.sted-player.placed .sted-player-note { color: var(--gran); }
+.sted-rank { font-family: var(--display); font-weight: 900; font-size: 4vh; color: var(--julerod); text-align: center; }
+.sted-points { min-width: 2ch; font-family: var(--display); font-weight: 900; font-size: 4.4vh; color: var(--gran); text-align: right; }
+
+/* Pins on the map: a face for a player, a red dot with the name for the answer. */
+.pin {
+  width: 6vh;
+  height: 6vh;
+  border: .5vh solid var(--pin, var(--papir));
+  border-radius: 50%;
+  background: var(--papir);
+  box-shadow: 0 .4vh 1.2vh rgba(42, 15, 20, .45);
+}
+.pin img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 10%; }
+.pin-answer { width: 3.6vh; height: 3.6vh; border: .6vh solid var(--papir); background: var(--julerod); }
+.pin-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1vh);
+  padding: .8vh 1vw .5vh;
+  border-radius: .3vh;
+  background: var(--papir);
+  color: var(--julerod);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 3.6vh;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: var(--paper-shadow);
+}
+
+/* The board: paper boxes on the red, white strings between them. */
+.sted-main.fb-main { display: grid; align-items: center; padding: 0; transform: none; }
+.fb-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(56px, 26%) minmax(0, 1fr);
+  height: 100%;
+  max-height: 80vh;
+}
+.fb-col { display: grid; grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); gap: 1.6vh; }
+.fb-left { grid-column: 1; }
+.fb-right { grid-column: 3; }
+.fb-col li { display: grid; min-height: 0; }
+.fb-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: .6vh;
+  min-height: 0;
+  padding: 1vh 1vw;
+  border-radius: .4vh;
+  background: var(--papir);
+  color: var(--blaek);
+  font-size: 3vh;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: var(--paper-shadow);
+}
+.fb-box img { display: block; max-width: 100%; max-height: 7vh; object-fit: contain; }
+.fb-box.has-image.has-text img { max-height: 5vh; }
+.fb-text { overflow-wrap: anywhere; }
+.fb-box::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 2.2vh;
+  height: 2.2vh;
+  border: .45vh solid var(--papir);
+  border-radius: 50%;
+  background: var(--julerod);
+  transform: translateY(-50%);
+}
+.fb-left .fb-box::after { right: -1.3vh; }
+.fb-right .fb-box::after { left: -1.3vh; }
+.fb-strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fb-string { fill: none; stroke: var(--papir); stroke-width: .7vh; stroke-linecap: round; filter: drop-shadow(0 .3vh .3vh rgba(42, 15, 20, .35)); }
+.fb-string.answer.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: fb-draw .9s ease-out forwards; }
+.fb-string.answer.draw:nth-child(2) { animation-delay: .25s; }
+.fb-string.answer.draw:nth-child(3) { animation-delay: .5s; }
+.fb-string.answer.draw:nth-child(4) { animation-delay: .75s; }
+.fb-string.answer.draw:nth-child(5) { animation-delay: 1s; }
+.fb-string.answer.draw:nth-child(6) { animation-delay: 1.25s; }
+.fb-string.answer.draw:nth-child(n+7) { animation-delay: 1.5s; }
+@keyframes fb-draw { to { stroke-dashoffset: 0; } }
+
+/* ---------- Stillingen ---------- */
+
+.scores { display: grid; grid-template-rows: auto minmax(0, 1fr) 8vh; row-gap: 3vh; }
+.scores-title { font-family: var(--display); font-weight: 900; font-size: 12.4vh; line-height: .84; text-transform: uppercase; }
+/* Every team on a place card; the better the place, the taller the card. */
+.podium { display: grid; align-items: end; column-gap: 2.2vw; min-height: 0; padding-bottom: 3vh; }
+.standing {
+  height: var(--h);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  column-gap: 1vw;
+  min-height: 0;
+  padding: 2.4vh 1.4vw 2.2vh;
+  box-shadow: inset 0 .7vh 0 var(--team), var(--paper-shadow);
+}
+.standing .rank { font-family: var(--display); font-weight: 900; font-size: min(7vh, calc(30vw / var(--n))); line-height: .8; color: var(--julerod); }
+.standing h3 { align-self: end; font-family: var(--display); font-weight: 900; font-size: min(6.4vh, calc(26vw / var(--n))); line-height: .86; }
+.podium.many .standing { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.podium.many .standing h3 { margin-top: .8vh; }
+.podium.many .standing .rank { font-size: 5vh; }
+.podium.many .standing .points { font-size: 8vh; }
+.podium.many .standing.first .points { font-size: 10vh; }
+.standing .faces { grid-column: 1 / -1; gap: .5vw; min-height: 0; padding-block: 1.6vh; }
+.standing .faces img { flex: 1; min-width: 0; height: 100%; object-fit: cover; object-position: 50% 8%; border-radius: .4vh; }
+.standing .points { grid-column: 1 / -1; font-family: var(--display); font-weight: 900; font-size: min(11vh, calc(44vw / var(--n))); line-height: .8; color: var(--julerod); }
+.standing.first .points { font-size: min(15vh, calc(56vw / var(--n))); }
+.standing .points small { margin-left: .5vw; font-family: var(--tekst); font-size: 2.4vh; font-weight: 700; color: var(--blaek); }
+
+/* "Seneste nyt": a news strip along the front of the table. */
+.ticker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-inline: calc(var(--pad-x) * -1);
+  background: var(--blaek);
+  overflow: hidden;
+}
+.ticker-name {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  padding: 0 2.4vw 0 var(--pad-x);
+  background: var(--papir);
+  color: var(--julerod);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 4.6vh;
+  text-transform: uppercase;
+}
+.ticker-name svg { width: 4.6vh; height: 5.4vh; color: var(--blaek); }
+.ticker-run { display: flex; align-items: center; overflow: hidden; }
+.ticker-track { display: flex; flex: none; white-space: nowrap; font-size: 3.4vh; animation: ticker var(--duration, 40s) linear infinite; }
+.ticker-track span { display: flex; align-items: center; padding-left: 4vw; }
+.ticker-track span::before { content: ""; flex: none; width: 1.3vh; height: 1.3vh; margin-right: 1.6vw; background: var(--julerod); transform: rotate(45deg); }
+@keyframes ticker { to { transform: translateX(-50%); } }
+
+/* ---------- Overlays ---------- */
+
+.overlay { position: fixed; inset: 0; z-index: 10; display: grid; place-content: center; justify-items: center; gap: 3vh; text-align: center; }
+.pause-overlay { background: rgba(150, 16, 31, .94); }
+.pause-overlay p { font-family: var(--display); font-weight: 900; font-size: 34vh; line-height: .8; text-transform: uppercase; }
+.start-overlay { background: var(--julerod); }
+.start-overlay p { font-size: 2.6vh; opacity: .85; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

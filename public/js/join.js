@@ -1,8 +1,12 @@
 // Phone page: enter the game code, pick one of the six characters, then join a team.
 import { db, signIn, describeError } from "./firebase.js?v=2";
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
-import { LOBBY_STATE } from "./drejebog.js?v=2";
-import { teamList, playingTeams, namesList } from "./teams.js?v=2";
+import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
+import { teamList, playingTeams, namesList, nameOf } from "./teams.js?v=2";
+import { GUESSES, pointsFor, progress } from "./kendis.js?v=2";
+import { formatKm, secondsLeft } from "./sted.js?v=2";
+import { createMap, pinElement, drawLines } from "./map.js?v=2";
+import { boardHtml, drawStrings, formatPoints } from "./forbind.js?v=2";
 import {
   ref,
   get,
@@ -12,6 +16,9 @@ import {
   remove,
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+import { watchVersion } from "./version.js?v=2";
+
+watchVersion();
 
 const app = document.getElementById("app");
 const toastEl = document.getElementById("toast");
@@ -43,7 +50,8 @@ async function start() {
 function renderCodeEntry(message = "", value = "") {
   app.className = "join";
   app.innerHTML = `
-    <header class="page-head">
+    <header class="page-head brand-head">
+      <svg class="brand-heart" aria-hidden="true"><use href="#hjerte"/></svg>
       <p class="game-name">The Great Christmas Party Game</p>
       <h1>Skriv spilkoden</h1>
       <p class="lede">Koden står på storskærmen.</p>
@@ -122,6 +130,13 @@ function mine() {
 function render() {
   const me = mine();
   trackPresence(me);
+  const s = gameState();
+  const step = DREJEBOG[s.step] || DREJEBOG[0];
+  if (me && s.phase === "playing" && step.type === "kendis" && game.kendis) return renderKendis(me, step);
+  if (me && s.phase === "playing" && step.type === "sted" && game.sted) return renderSted(me, step);
+  if (me && s.phase === "playing" && step.type === "forbind" && game.forbind) return renderForbind(me, step);
+  closePlaceMap();
+  app.dataset.key = "";
   if (me) renderChosen(me);
   else renderPicker();
 }
@@ -217,7 +232,7 @@ function lobbyText(me, teams, myTeam) {
             <li>
               <button class="team-option${isMine ? " mine" : ""}" data-team="${t.id}" style="--team:${t.color}"
                 ${isMine || full ? "disabled" : ""} aria-pressed="${isMine}">
-                <span class="team-icon" aria-hidden="true">${t.icon}</span>
+                <span class="swatch" aria-hidden="true"></span>
                 <span class="team-option-text">
                   <span class="team-option-name">${escape(t.name)}</span>
                   <span class="team-option-who">${
@@ -235,11 +250,11 @@ function lobbyText(me, teams, myTeam) {
 
 function gameText(me, s) {
   const team = playingTeams(game.teams, game.teamOf, players()).find((t) => t.members.includes(me.id));
-  const points = (team && game.scores?.[team.id]) || 0;
+  const points = formatPoints((team && game.scores?.[team.id]) || 0);
   const mates = team ? team.members.filter((id) => id !== me.id) : [];
   const teamLine = team
     ? `<p class="team-line" style="--team:${team.color}">${
-        mates.length ? `${team.icon} ${escape(team.name)} med ${namesList(mates)}` : "Du spiller alene"
+        mates.length ? `${escape(team.name)} med ${namesList(mates)}` : "Du spiller alene"
       }</p>`
     : "";
   const we = mates.length ? "I" : "Du";
@@ -249,6 +264,496 @@ function gameText(me, s) {
     <p class="lede">${
       s.paused ? `Spillet er sat på pause. ${we} har ${points} point.` : "Spillet er i gang. Kig på storskærmen."
     }</p>`;
+}
+
+// ---------- Kender du typen ----------
+// The page is built once per kendis and then only updated in place, so the guess field keeps
+// what you are typing (and the keyboard stays open) when something else in the game changes.
+
+function renderKendis(me, step) {
+  const k = game.kendis;
+  const s = gameState();
+  const team = playingTeams(game.teams, game.teamOf, players()).find((t) => t.members.includes(me.id));
+  const viewKey = `${k.key}/${me.id}`;
+
+  if (app.dataset.key !== viewKey) {
+    app.dataset.key = viewKey;
+    app.className = "join kendis-phone";
+    app.innerHTML = `
+      <header class="page-head">
+        <p class="game-name" id="k-where"></p>
+        <h1>${escape(step.title)}</h1>
+      </header>
+      ${
+        team
+          ? `<p class="team-line" style="--team:${team.color}">${escape(team.name)}</p>`
+          : ""
+      }
+      <ol class="phone-clues" id="k-clues" aria-label="Ledetrådene"></ol>
+      <div class="k-status" id="k-status" aria-live="polite"></div>
+      <form class="guess-form" id="k-form" autocomplete="off">
+        <p class="kendis-hint" id="k-hint" hidden></p>
+        <label class="field">
+          <span class="field-label" id="k-left"></span>
+          <input name="guess" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="words"
+            spellcheck="false" enterkeyhint="send" placeholder="Hvem er det?">
+        </label>
+        <button class="primary" type="submit">Gæt</button>
+      </form>
+      <ul class="guess-list" id="k-guesses" aria-label="Jeres gæt"></ul>`;
+    app.querySelector("#k-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitGuess(me, e.target.elements.guess);
+    });
+  }
+
+  const p = team ? progress(team.id, k, game.guesses, game.verdicts) : null;
+  const we = team && team.members.length > 1 ? "I" : "Du";
+  const our = we === "I" ? "jeres" : "dine";
+
+  app.querySelector("#k-where").textContent = `Spil ${code}, type ${k.index + 1} af ${k.total}`;
+  const hintEl = app.querySelector("#k-hint");
+  hintEl.hidden = !k.hint;
+  hintEl.textContent = k.hint || "";
+
+  const clues = k.clues || [];
+  const cluesEl = app.querySelector("#k-clues");
+  if (cluesEl.dataset.count !== String(clues.length)) {
+    cluesEl.dataset.count = String(clues.length);
+    cluesEl.innerHTML = clues
+      .map(
+        (text, i) => `
+        <li class="phone-clue${i === clues.length - 1 ? " latest" : ""}">
+          <span class="clue-no" aria-label="Ledetråd ${i + 1}">${i + 1}</span>
+          <p>${escape(text)}</p>
+        </li>`,
+      )
+      .join("");
+  }
+
+  // What happens now.
+  app.classList.toggle("revealed", k.status === "revealed");
+  const statusEl = app.querySelector("#k-status");
+  const form = app.querySelector("#k-form");
+  const open = k.status === "open" && !s.paused;
+  let status = "";
+  if (k.status === "revealed") {
+    const got = p?.right ? `${we} gættede rigtigt og fik ${p.right.verdict.points} point.` : `${we} gættede ikke rigtigt denne gang.`;
+    status = `
+      ${k.reveal?.image ? `<img class="k-reveal-img" src="${escape(k.reveal.image)}" alt="">` : ""}
+      <p class="k-big">Det var ${escape(k.reveal?.name || "")}</p>
+      <p class="lede">${got}</p>`;
+  } else if (p?.right) {
+    status = `
+      <p class="k-big right">Rigtigt!</p>
+      <p class="lede">Det er ${escape(p.right.verdict.as || p.right.text)}. ${we} får ${p.right.verdict.points} point.</p>`;
+  } else if (k.status === "countdown") {
+    status = `<p class="k-big">Svaret kommer om ${k.countdown}</p>`;
+  } else if (s.paused) {
+    status = '<p class="k-big">Pause</p>';
+  } else if (p && p.left === 0 && !p.pending) {
+    status = `<p class="lede">${we} har brugt ${our} ${GUESSES} gæt. Svaret kommer, når alle har gættet.</p>`;
+  }
+  if (statusEl.innerHTML !== status) statusEl.innerHTML = status;
+
+  const canGuess = Boolean(p) && open && !p.right && p.left > 0;
+  form.hidden = !canGuess;
+  const button = form.querySelector("button");
+  button.disabled = p?.pending || false;
+  button.textContent = p?.pending ? "Tjekker gættet …" : "Gæt";
+  if (p) {
+    app.querySelector("#k-left").textContent =
+      `${p.left} gæt tilbage. Rigtigt nu giver ${pointsFor(k.clue)} point.`;
+  }
+
+  // Your team's guesses so far.
+  const list = p?.list || [];
+  app.querySelector("#k-guesses").innerHTML = list
+    .map((g) => {
+      const verdict = g.verdict ? (g.verdict.ok ? "Rigtigt" : "Forkert") : "Tjekker";
+      const cls = g.verdict ? (g.verdict.ok ? "right" : "wrong") : "pending";
+      return `
+        <li class="guess ${cls}">
+          <span class="guess-text">${escape(g.text)}</span>
+          <span class="guess-meta">${nameOf(g.by)}, ledetråd ${g.clue}</span>
+          <span class="guess-verdict">${verdict}</span>
+        </li>`;
+    })
+    .join("");
+}
+
+async function submitGuess(me, input) {
+  const text = input.value.trim().replace(/\s+/g, " ");
+  if (!text) return input.focus();
+  const k = game.kendis;
+  const team = playingTeams(game.teams, game.teamOf, players()).find((t) => t.members.includes(me.id));
+  if (!k || !team || busy) return;
+  const p = progress(team.id, k, game.guesses, game.verdicts);
+  if (p.left <= 0 || p.right || p.pending) return;
+  busy = true;
+  try {
+    // The rules only accept guess number n if it is still free, so two teammates can't both use it.
+    await set(ref(db, `games/${code}/guesses/${k.key}/${team.id}/${p.used}`), {
+      text: text.slice(0, 60),
+      by: me.id,
+      clue: k.clue,
+      at: serverTimestamp(),
+    });
+    input.value = "";
+  } catch {
+    const now = game.kendis;
+    if (now?.key !== k.key || now.status !== "open") toast("For sent. Der kan ikke gættes længere.");
+    else if (gameState().paused) toast("Spillet er sat på pause.");
+    else if (game.guesses?.[k.key]?.[team.id]?.[p.used]) toast("En på dit hold gættede samtidig. Se jeres gæt herunder.");
+    else toast("Gættet kom ikke igennem. Prøv igen.");
+  } finally {
+    busy = false;
+  }
+}
+
+// ---------- Hvor i verden? ----------
+// Tap the map to put your pin, drag it to move it. Pins lock when the time is up.
+// Like the kendis page, this is built once per place and then updated in place, so the map stays put.
+
+let serverOffset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), (snap) => (serverOffset = snap.val() || 0));
+const serverNow = () => Date.now() + serverOffset;
+
+let placeMap = null; // { key, map, maplibregl, marker, revealed }
+
+function closePlaceMap() {
+  placeMap?.map?.remove();
+  placeMap = null;
+}
+
+function renderSted(me, step) {
+  const st = game.sted;
+  const viewKey = `sted:${st.key}/${me.id}`;
+  if (app.dataset.key !== viewKey) {
+    closePlaceMap();
+    app.dataset.key = viewKey;
+    app.className = "join sted-phone";
+    app.innerHTML = `
+      <header class="page-head">
+        <p class="game-name" id="s-where"></p>
+        <h1>${escape(step.title)}</h1>
+      </header>
+      <div class="sted-phone-top">
+        <p class="s-timer" id="s-timer"></p>
+        <button class="sted-thumb" id="s-thumb" type="button" aria-label="Vis billedet større"><img alt=""></button>
+      </div>
+      <div class="k-status" id="s-status" aria-live="polite"></div>
+      <div class="phone-map" id="s-map" aria-label="Verdenskort. Tryk for at sætte din nål."></div>`;
+    app.querySelector("#s-thumb").addEventListener("click", () => app.classList.toggle("photo-open"));
+    openPlaceMap(me, st);
+  }
+
+  app.querySelector("#s-where").textContent = `Spil ${code}, destination ${st.index + 1} af ${st.total}`;
+  const thumb = app.querySelector("#s-thumb img");
+  if (st.image && thumb.getAttribute("src") !== st.image) thumb.src = st.image;
+  app.classList.toggle("revealed", st.status === "revealed");
+  tickPlace();
+
+  const mine = game.pins?.[st.key]?.[me.id];
+  let status = "";
+  if (st.status === "revealed") {
+    const r = st.results?.[me.id];
+    status = `
+      <p class="k-big">Det var ${escape(st.reveal?.name || "")}</p>
+      ${st.reveal?.note ? `<p class="lede">${escape(st.reveal.note)}</p>` : ""}
+      <p class="lede">${
+        r
+          ? `Du var ${formatKm(r.km)} væk. Plads ${r.rank}${r.points ? ` og ${r.points} point` : ", ingen point"}.`
+          : "Du nåede ikke at sætte en nål."
+      }</p>`;
+    showAnswerOnMap(me, st, mine);
+  } else if (gameState().paused) {
+    status = '<p class="lede">Pause. Tiden står stille.</p>';
+  } else {
+    status = `<p class="lede">${
+      mine ? "Din nål er sat. Du kan flytte den, indtil tiden er gået." : "Tryk på kortet, hvor du tror billedet er taget."
+    }</p>`;
+  }
+  const statusEl = app.querySelector("#s-status");
+  if (statusEl.innerHTML !== status) statusEl.innerHTML = status;
+}
+
+async function openPlaceMap(me, st) {
+  const key = st.key;
+  placeMap = { key };
+  try {
+    const { map, maplibregl } = await createMap(app.querySelector("#s-map"));
+    if (placeMap?.key !== key) return map.remove();
+    Object.assign(placeMap, { map, maplibregl });
+    const saved = game.pins?.[key]?.[me.id];
+    if (saved) putMarker(me, [saved.lng, saved.lat]);
+    map.on("click", (e) => {
+      if (!canPin()) return;
+      const at = e.lngLat.wrap();
+      putMarker(me, [at.lng, at.lat]);
+      savePin(me, at);
+    });
+    if (game.sted?.status === "revealed") showAnswerOnMap(me, game.sted, saved);
+  } catch (err) {
+    app.querySelector("#s-map").innerHTML = `<p class="lede">${escape(err.message)}</p>`;
+  }
+}
+
+function canPin() {
+  const st = game.sted;
+  return st?.status === "open" && Boolean(st.endsAt) && !gameState().paused && st.endsAt > serverNow();
+}
+
+function putMarker(me, lngLat) {
+  const { map, maplibregl } = placeMap || {};
+  if (!map) return;
+  if (placeMap.marker) return placeMap.marker.setLngLat(lngLat);
+  const marker = new maplibregl.Marker({ element: pinElement({ image: imageFor(me.id) }), draggable: true })
+    .setLngLat(lngLat)
+    .addTo(map);
+  marker.on("dragend", () => {
+    if (!canPin()) return;
+    savePin(me, marker.getLngLat().wrap());
+  });
+  placeMap.marker = marker;
+}
+
+async function savePin(me, at) {
+  const st = game.sted;
+  const round = (n) => Math.round(n * 100000) / 100000;
+  try {
+    await set(ref(db, `games/${code}/pins/${st.key}/${me.id}`), { lat: round(at.lat), lng: round(at.lng) });
+  } catch {
+    toast(canPin() ? "Nålen kom ikke igennem. Prøv igen." : "Tiden er gået. Nålen blev ikke flyttet.");
+  }
+}
+
+function showAnswerOnMap(me, st, mine) {
+  const { map, maplibregl } = placeMap || {};
+  if (!map || placeMap.revealed || !st.reveal) return;
+  placeMap.revealed = true;
+  placeMap.marker?.setDraggable(false);
+  const truth = [st.reveal.lng, st.reveal.lat];
+  const draw = () => {
+    // No name tag here: the name is in the text above, and a long tag would be cut off on a phone.
+    new maplibregl.Marker({ element: pinElement({ answer: true }) }).setLngLat(truth).addTo(map);
+    if (mine) {
+      drawLines(map, "my-line", [{ from: [mine.lng, mine.lat], to: truth, color: "#b5162b" }]);
+      map.fitBounds(new maplibregl.LngLatBounds(truth, truth).extend([mine.lng, mine.lat]), { padding: 60, maxZoom: 6 });
+    } else {
+      map.flyTo({ center: truth, zoom: 4 });
+    }
+  };
+  if (map.loaded()) draw();
+  else map.once("load", draw);
+}
+
+function tickPlace() {
+  const st = game.sted;
+  const timer = app.querySelector("#s-timer");
+  if (!st || !timer) return;
+  timer.hidden = st.status !== "open";
+  if (st.status !== "open") return;
+  const left = secondsLeft(st, serverNow());
+  timer.textContent = !st.endsAt ? `${left} sek. (pause)` : left > 0 ? `${left} sek.` : "Tiden er gået";
+  timer.classList.toggle("hurry", Boolean(st.endsAt) && left <= 5);
+  timer.classList.toggle("over", Boolean(st.endsAt) && left <= 0);
+}
+setInterval(tickPlace, 250);
+
+// ---------- Hvad hører sammen? ----------
+// Drag a string from a box to a box in the other column, or tap one box and then the other.
+// Dropping a string outside the boxes takes it off again. The strings stay on the phone (and
+// survive a reload) until Tjek sends them; after that they're locked.
+
+let fbState = null; // { key, me, links: { leftId: rightId }, selected, drag }
+
+function fbStore(key, id) {
+  return `tgcpg.links.${code}.${key}.${id}`;
+}
+
+function renderForbind(me, step) {
+  const fb = game.forbind;
+  const viewKey = `forbind:${fb.key}/${me.id}`;
+  if (app.dataset.key !== viewKey) {
+    app.dataset.key = viewKey;
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(fbStore(fb.key, me.id)) || "{}");
+    } catch {
+      saved = {};
+    }
+    fbState = { key: fb.key, me, links: saved, selected: null, drag: null };
+    app.className = "join forbind-phone";
+    app.innerHTML = `
+      <header class="page-head">
+        <p class="game-name" id="f-where"></p>
+        <h1>${escape(fb.title || step.title)}</h1>
+      </header>
+      <div class="k-status" id="f-status" aria-live="polite"></div>
+      ${boardHtml(fb, "button")}
+      <button class="primary big" id="f-check" type="button"></button>`;
+    wireBoard();
+    app.querySelector("#f-check").addEventListener("click", () => submitLinks(me));
+  }
+
+  const sent = game.links?.[fb.key]?.[me.id];
+  const s = gameState();
+  const total = fb.left?.length || 0;
+  app.querySelector("#f-where").textContent = `Spil ${code}, ${step.chapter ? `${step.chapter}, ` : ""}bræt ${fb.index + 1} af ${fb.total}`;
+  app.classList.toggle("revealed", fb.status === "revealed");
+  app.classList.toggle("locked", !canLink());
+
+  let status = "";
+  if (fb.status === "revealed") {
+    const r = fb.results?.[me.id];
+    status = r
+      ? `<p class="k-big${r.correct === r.total ? " right" : ""}">${r.correct} af ${r.total} rigtige</p>
+         <p class="lede">Det giver ${formatPoints(r.points)} point. Grønne snore er rigtige, de gule streger er facit.</p>`
+      : `<p class="k-big">Du nåede ikke at trykke Tjek</p><p class="lede">De gule streger er facit.</p>`;
+  } else if (fb.status === "countdown") {
+    status = `<p class="k-big">Svaret kommer om ${fb.countdown}</p>`;
+  } else if (sent) {
+    const waiting = CHARACTERS.filter((c) => players()[c.id] && !game.links?.[fb.key]?.[c.id]).map((c) => c.id);
+    status = `<p class="lede">Dine snore er sendt.${waiting.length ? ` Venter på ${namesList(waiting)}.` : ""}</p>`;
+  } else if (s.paused) {
+    status = '<p class="lede">Pause. Du kan fortsætte om lidt.</p>';
+  } else {
+    status = '<p class="lede">Træk en snor fra hver kasse til den, der hører til. Tryk Tjek, når alle er forbundet.</p>';
+  }
+  const statusEl = app.querySelector("#f-status");
+  if (statusEl.innerHTML !== status) statusEl.innerHTML = status;
+
+  const check = app.querySelector("#f-check");
+  const count = Object.keys(fbState.links).length;
+  check.hidden = Boolean(sent) || fb.status !== "open";
+  check.disabled = count < total || s.paused;
+  check.textContent = count < total ? `Forbind alle først (${count} af ${total})` : "Tjek";
+  drawPhoneStrings();
+}
+
+function canLink() {
+  const fb = game.forbind;
+  const me = fbState?.me;
+  return Boolean(fb && me && fb.status === "open" && !gameState().paused && !game.links?.[fb.key]?.[me.id]);
+}
+
+function drawPhoneStrings() {
+  const fb = game.forbind;
+  const board = app.querySelector(".fb-board");
+  if (!fb || !board || !fbState) return;
+  const sent = game.links?.[fb.key]?.[fbState.me.id]?.pairs;
+  const mine = sent || fbState.links;
+  let strings = Object.entries(mine).map(([left, right]) => ({ left, right }));
+  if (fb.status === "revealed" && fb.reveal?.pairs) {
+    const answer = fb.reveal.pairs;
+    strings = [
+      ...Object.entries(answer)
+        .filter(([left, right]) => mine[left] !== right)
+        .map(([left, right]) => ({ left, right, cls: "answer" })),
+      ...strings.map((s) => ({ ...s, cls: answer[s.left] === s.right ? "right" : "wrong" })),
+    ];
+  }
+  const leftColor = Object.fromEntries(
+    [...board.querySelectorAll('.fb-box[data-side="left"]')].map((el) => [el.dataset.id, el.style.getPropertyValue("--c")]),
+  );
+  board.querySelectorAll(".fb-box").forEach((el) => {
+    const id = el.dataset.id;
+    const tiedTo = el.dataset.side === "right" ? Object.keys(mine).find((left) => mine[left] === id) : null;
+    const linked = el.dataset.side === "left" ? id in mine : Boolean(tiedTo);
+    // The knob on the right takes the colour of the string tied to it.
+    if (el.dataset.side === "right") el.style.setProperty("--c", tiedTo ? leftColor[tiedTo] : "var(--frost)");
+    el.classList.toggle("linked", linked);
+    el.classList.toggle("selected", fbState.selected?.id === id);
+    el.disabled = !canLink();
+  });
+  drawStrings(board, strings, fbState.drag?.moved ? fbState.drag : null);
+}
+
+function wireBoard() {
+  const board = app.querySelector(".fb-board");
+  board.addEventListener("pointerdown", (e) => {
+    const box = e.target.closest(".fb-box");
+    if (!box || !canLink()) return;
+    e.preventDefault();
+    board.setPointerCapture?.(e.pointerId);
+    fbState.drag = { side: box.dataset.side, id: box.dataset.id, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, moved: false };
+  });
+  board.addEventListener("pointermove", (e) => {
+    const d = fbState?.drag;
+    if (!d) return;
+    d.x = e.clientX;
+    d.y = e.clientY;
+    if (!d.moved && Math.hypot(d.x - d.x0, d.y - d.y0) < 10) return;
+    d.moved = true;
+    fbState.selected = null;
+    drawPhoneStrings();
+  });
+  board.addEventListener("pointerup", (e) => {
+    const d = fbState?.drag;
+    if (!d) return;
+    fbState.drag = null;
+    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest(".fb-box");
+    if (!d.moved) tapBox(d);
+    else if (target && target.dataset.side !== d.side) linkBoxes(d, target.dataset);
+    else if (!target) unlinkBox(d);
+    renderForbind(fbState.me, DREJEBOG[gameState().step]);
+  });
+  board.addEventListener("pointercancel", () => {
+    if (fbState) fbState.drag = null;
+    drawPhoneStrings();
+  });
+  // Redraw when the pictures have loaded or the phone turns, so the strings stay on the boxes.
+  board.addEventListener("load", drawPhoneStrings, true);
+}
+addEventListener("resize", () => drawPhoneStrings());
+
+function tapBox(box) {
+  const sel = fbState.selected;
+  if (sel && sel.side !== box.side) {
+    linkBoxes(sel, box);
+    fbState.selected = null;
+  } else {
+    fbState.selected = sel?.id === box.id ? null : { side: box.side, id: box.id };
+  }
+}
+
+function linkBoxes(a, b) {
+  const left = a.side === "left" ? a.id : b.id;
+  const right = a.side === "left" ? b.id : a.id;
+  // Every box has one string: tying a new one unties the old ones on both boxes.
+  for (const [l, r] of Object.entries(fbState.links)) if (r === right) delete fbState.links[l];
+  fbState.links[left] = right;
+  saveLinks();
+}
+
+function unlinkBox(box) {
+  if (box.side === "left") delete fbState.links[box.id];
+  else for (const [l, r] of Object.entries(fbState.links)) if (r === box.id) delete fbState.links[l];
+  saveLinks();
+}
+
+function saveLinks() {
+  try {
+    localStorage.setItem(fbStore(fbState.key, fbState.me.id), JSON.stringify(fbState.links));
+  } catch {
+    /* private mode: the strings just aren't remembered on reload */
+  }
+}
+
+async function submitLinks(me) {
+  const fb = game.forbind;
+  if (!fb || busy || !canLink() || Object.keys(fbState.links).length < (fb.left?.length || 0)) return;
+  busy = true;
+  try {
+    await set(ref(db, `games/${code}/links/${fb.key}/${me.id}`), { pairs: fbState.links, at: serverTimestamp() });
+  } catch {
+    if (gameState().paused) toast("Spillet er sat på pause.");
+    else if (game.forbind?.status !== "open") toast("For sent. Svaret er på vej.");
+    else toast("Snorene kom ikke igennem. Prøv igen.");
+  } finally {
+    busy = false;
+  }
 }
 
 async function claim(id) {

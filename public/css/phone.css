@@ -1,0 +1,390 @@
+/* The Great Christmas Party Game – the phones, "Papirklip" (same look as the big screen).
+   Julerød is the room, white paper is what you read and tap, ink is the text on it. Lys (gold)
+   is only on the one button that moves you on, gran (green) only on what is right or yours.
+   The admin still uses style.css. */
+
+:root {
+  --julerod: #b5162b;
+  --julerod-dyb: #8d0f20;
+  --papir: #fcfbf7;
+  --papir-skygge: #ece7df;
+  --blaek: #2a0f14;
+  --blaek-svag: #7d6467;
+  --gran: #1f4a3a;
+  --gran-lys: #8fd8a8;
+  --lys: #f2c14e;
+  --lys-dyb: #b98a1c;
+  /* The knob on a box with no string yet (forbind.js and join.js set it by this name). */
+  --frost: #d6cbc3;
+
+  --display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --tekst: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+
+  --paper-shadow: inset 0 2px 0 #fff, 0 2px 0 rgba(60, 0, 10, .25), 0 14px 22px -10px rgba(40, 0, 8, .6);
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    var(--julerod);
+  color: var(--papir);
+  font-family: var(--tekst);
+  font-size: 17px;
+  line-height: 1.45;
+}
+h1, h2, h3, p, ul, ol, fieldset { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--lys); outline-offset: 3px; }
+.defs { position: absolute; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.paper, .card, .portrait, .team-option, .team-line, .phone-clues, .guess, .fb-box, .sted-thumb, .phone-map, .k-reveal-img {
+  background: linear-gradient(180deg, #fff 0%, var(--papir) 18%, var(--papir) 85%, var(--papir-skygge) 100%);
+  color: var(--blaek);
+  border-radius: 4px;
+  box-shadow: var(--paper-shadow);
+}
+
+/* ---------- Buttons ---------- */
+
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  padding: 0 var(--s5);
+  border-radius: 6px;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 24px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.primary {
+  border: 0;
+  background: var(--lys);
+  color: var(--blaek);
+  box-shadow: 0 4px 0 var(--lys-dyb), 0 12px 20px -10px rgba(40, 0, 8, .6);
+}
+.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 var(--lys-dyb); }
+.primary:disabled { background: var(--julerod-dyb); color: rgba(252, 251, 247, .7); box-shadow: none; }
+.primary.big { min-height: 64px; font-size: 26px; }
+.secondary { border: 2px solid var(--papir); background: transparent; color: var(--papir); }
+.text-button {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--papir);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  opacity: .85;
+}
+
+/* ---------- Page ---------- */
+
+.join {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  max-width: 520px;
+  margin: 0 auto;
+  padding: max(var(--s5), env(safe-area-inset-top)) 20px var(--s7);
+}
+.page-head { display: grid; gap: var(--s2); }
+.game-name { font-weight: 700; font-size: 15px; opacity: .85; }
+.join h1 { font-family: var(--display); font-weight: 900; font-size: clamp(40px, 12vw, 52px); line-height: .9; text-transform: uppercase; }
+.lede { max-width: 36ch; }
+.join .primary, .join .secondary { width: 100%; }
+.form-error { justify-self: start; padding: 6px 10px; border-radius: 4px; background: var(--blaek); font-weight: 700; }
+
+.brand-head { grid-template-columns: auto 1fr; column-gap: var(--s4); align-items: center; }
+.brand-head .brand-heart { grid-row: span 2; width: 64px; height: 78px; color: var(--papir); }
+.brand-head .game-name { align-self: end; }
+.brand-head h1 { align-self: start; }
+.brand-head .lede { grid-column: 1 / -1; margin-top: var(--s2); }
+
+/* The code: written on a place card. */
+.code-form { display: grid; gap: var(--s4); }
+.code-input {
+  width: 100%;
+  padding: var(--s4) 0 var(--s3);
+  border: 0;
+  border-radius: 4px;
+  background: var(--papir);
+  color: var(--julerod);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 88px;
+  line-height: .9;
+  letter-spacing: .12em;
+  text-indent: .12em;
+  text-align: center;
+  box-shadow: var(--paper-shadow);
+}
+.code-input::placeholder { color: #e6d9d3; }
+
+/* ---------- Characters ---------- */
+
+/* Each character is a place card: the portrait on paper with the name under it. */
+.roster { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); }
+.card, .portrait {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  aspect-ratio: 3 / 4.4;
+  padding: 6px 6px 0;
+  border: 0;
+  overflow: hidden;
+  text-align: left;
+}
+.card img, .portrait img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: 50% 8%; }
+.tag { padding: 4px 4px 6px; font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1; text-transform: uppercase; }
+.card:nth-child(odd) { transform: rotate(-1deg); }
+.card:nth-child(even) { transform: rotate(1deg); }
+.card:not(.taken):active { transform: scale(.97); }
+.card.claiming { box-shadow: 0 0 0 4px var(--lys), var(--paper-shadow); }
+.card.taken img { filter: grayscale(1) contrast(.7); opacity: .35; }
+.card.taken .tag { color: var(--blaek-svag); }
+.stamp {
+  position: absolute;
+  top: 38%;
+  left: 50%;
+  padding: 2px 10px 0;
+  border: 3px solid var(--julerod);
+  border-radius: 4px;
+  color: var(--julerod);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 30px;
+  text-transform: uppercase;
+  transform: translate(-50%, -50%) rotate(-12deg);
+}
+
+/* Your character. Smaller while you pick a team, so the teams fit on screen. */
+.portrait { width: min(62vw, 260px); transform: rotate(-1.5deg); animation: chosen-in .5s cubic-bezier(.25, 1.5, .45, 1); }
+.portrait .tag { font-size: 40px; }
+.with-teams .portrait { width: min(40vw, 160px); }
+.with-teams .portrait .tag { font-size: 28px; }
+@keyframes chosen-in {
+  from { transform: perspective(600px) rotateX(70deg) rotate(-1.5deg); opacity: 0; }
+  to { transform: rotate(-1.5deg); opacity: 1; }
+}
+.chosen h1 + .lede, .chosen .team-line + .lede { margin-top: calc(var(--s3) - var(--s5)); }
+.chosen h1 + .team-line { margin-top: calc(var(--s3) - var(--s5)); }
+
+/* ---------- Teams ---------- */
+
+.team-options { display: grid; gap: var(--s3); }
+.team-option {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--s3) var(--s4);
+  border: 0;
+  text-align: left;
+}
+.swatch, .team-line::before { flex: none; width: 18px; height: 18px; border-radius: 3px; background: var(--team); box-shadow: inset 0 0 0 2px rgba(42, 15, 20, .3); }
+.team-option-text { display: grid; gap: 2px; min-width: 0; }
+.team-option-name { font-family: var(--display); font-weight: 900; font-size: 28px; line-height: 1; }
+.team-option-who { color: var(--blaek-svag); font-size: 15px; }
+.team-option-count { color: var(--blaek-svag); font-weight: 700; font-size: 15px; white-space: nowrap; }
+.team-option.mine { box-shadow: inset 0 0 0 4px var(--gran), var(--paper-shadow); }
+.team-option.mine .team-option-count { color: var(--gran); }
+.team-option:disabled:not(.mine) { background: var(--papir-skygge); box-shadow: none; }
+.team-option:disabled:not(.mine) > * { opacity: .5; }
+
+.team-line { display: flex; align-items: center; gap: var(--s2); align-self: flex-start; padding: var(--s2) var(--s3); font-weight: 700; }
+.team-line::before { content: ""; }
+
+.toast {
+  position: fixed;
+  left: var(--s4);
+  right: var(--s4);
+  bottom: max(var(--s4), env(safe-area-inset-bottom));
+  z-index: 60;
+  max-width: 488px;
+  margin: 0 auto;
+  padding: var(--s4);
+  border-radius: 4px;
+  background: var(--blaek);
+  font-weight: 700;
+  box-shadow: 0 10px 30px rgba(40, 0, 8, .5);
+}
+.toast[data-kind="ok"] { background: var(--gran); }
+
+/* ---------- Kender du typen ---------- */
+
+/* The clues are one sheet of paper, numbered like on the big screen. */
+.phone-clues { display: grid; gap: var(--s4); padding: var(--s4); }
+.phone-clues:empty { display: none; }
+.phone-clue { display: grid; grid-template-columns: 30px 1fr; column-gap: var(--s3); align-items: baseline; }
+.clue-no { font-family: var(--display); font-weight: 900; font-size: 40px; line-height: .8; color: var(--julerod); }
+.phone-clue.latest p { font-weight: 700; }
+.k-status { display: grid; justify-items: start; gap: var(--s3); }
+.k-status:empty { display: none; }
+/* When the answer is shown, it goes above the clues so nobody has to scroll for it. */
+.kendis-phone.revealed .page-head { order: -3; }
+.kendis-phone.revealed .team-line { order: -2; }
+.kendis-phone.revealed .k-status { order: -1; }
+.k-big { font-family: var(--display); font-weight: 900; font-size: 40px; line-height: .92; text-transform: uppercase; }
+.k-big.right { padding: 8px 12px 4px; border-radius: 4px; background: var(--papir); color: var(--gran); box-shadow: var(--paper-shadow); transform: rotate(-2deg); }
+.k-reveal-img { width: min(56vw, 240px); aspect-ratio: 3 / 4; padding: 6px; object-fit: cover; transform: rotate(-1.5deg); }
+.kendis-hint { justify-self: start; padding: 4px 10px; border-radius: 3px; background: var(--gran); color: var(--papir); font-weight: 700; }
+
+.guess-form { display: grid; gap: var(--s3); }
+.field { display: grid; gap: var(--s2); }
+.field-label { font-weight: 700; font-size: 15px; }
+.field input {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--s4);
+  border: 0;
+  border-radius: 4px;
+  background: var(--papir);
+  color: var(--blaek);
+  font-size: 20px;
+  box-shadow: inset 0 2px 4px rgba(42, 15, 20, .15);
+}
+.field input::placeholder { color: #a8979a; }
+
+.guess-list { display: grid; gap: var(--s2); }
+.guess-list:empty { display: none; }
+.guess { display: grid; grid-template-columns: 1fr auto; column-gap: var(--s3); padding: var(--s3) var(--s4); }
+.guess-text { font-weight: 700; overflow-wrap: anywhere; }
+.guess-meta { grid-column: 1; color: var(--blaek-svag); font-size: 15px; }
+.guess-verdict { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-family: var(--display); font-weight: 900; font-size: 24px; text-transform: uppercase; }
+.guess.wrong .guess-verdict { color: var(--julerod); }
+.guess.right { box-shadow: inset 0 0 0 4px var(--gran), var(--paper-shadow); }
+.guess.right .guess-verdict { color: var(--gran); }
+.guess.pending .guess-verdict { color: var(--blaek-svag); animation: pulse .7s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .35; } }
+
+/* ---------- Hvor i verden? ---------- */
+
+.sted-phone-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.s-timer { font-family: var(--display); font-weight: 900; font-size: 56px; line-height: .85; }
+.s-timer.hurry { color: var(--lys); }
+.s-timer.over { font-size: 34px; }
+/* The photo as a small print; tap it to see it big, tap again to go back to the map. */
+.sted-thumb { flex: none; width: 112px; height: 78px; padding: 4px; border: 0; transform: rotate(2deg); }
+.sted-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 2px; }
+.photo-open .sted-thumb {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: auto;
+  height: auto;
+  padding: var(--s4);
+  border-radius: 0;
+  background: rgba(42, 15, 20, .96);
+  box-shadow: none;
+  transform: none;
+}
+.photo-open .sted-thumb img { object-fit: contain; }
+.phone-map { height: clamp(300px, 58dvh, 640px); padding: 5px; overflow: hidden; }
+.phone-map .maplibregl-canvas-container, .phone-map canvas { border-radius: 2px; }
+
+/* Your pin is gold (it is yours); the answer is a red dot. */
+.pin { width: 44px; height: 44px; border: 3px solid var(--pin, var(--lys)); border-radius: 50%; background: var(--papir); box-shadow: 0 4px 12px rgba(42, 15, 20, .45); }
+.pin img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 10%; }
+.pin-answer { width: 26px; height: 26px; border: 4px solid var(--papir); background: var(--julerod); }
+.pin-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  padding: 4px 8px 2px;
+  border-radius: 3px;
+  background: var(--papir);
+  color: var(--julerod);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  box-shadow: var(--paper-shadow);
+}
+
+/* ---------- Hvad hører sammen? ---------- */
+
+/* Two columns of paper boxes with room for the strings between them. Each box has a knob where
+   the string is tied: on the right edge of the left boxes, on the left edge of the right boxes. */
+.fb-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(56px, 26%) minmax(0, 1fr);
+  margin-block: var(--s2);
+}
+.fb-col { display: grid; grid-template-rows: repeat(var(--rows), 1fr); gap: var(--s2); }
+.fb-left { grid-column: 1; }
+.fb-right { grid-column: 3; }
+.fb-col li { display: grid; min-height: 0; }
+.fb-box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: var(--s1);
+  min-height: 60px;
+  padding: var(--s2);
+  border: 0;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.fb-box img { display: block; max-width: 100%; max-height: 44px; object-fit: contain; pointer-events: none; }
+.fb-box.has-image.has-text img { max-height: 32px; }
+.fb-text { overflow-wrap: anywhere; }
+.fb-box::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--papir);
+  border-radius: 50%;
+  background: var(--frost);
+  box-shadow: 0 1px 3px rgba(42, 15, 20, .4);
+  transform: translateY(-50%);
+}
+.fb-left .fb-box::after { right: -10px; }
+.fb-right .fb-box::after { left: -10px; }
+.fb-box.linked::after { background: var(--c); }
+.fb-box.selected { box-shadow: inset 0 0 0 4px var(--lys), var(--paper-shadow); }
+.fb-box:disabled { opacity: 1; cursor: default; }
+.fb-strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.fb-string { fill: none; stroke: var(--c); stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 1px 1px rgba(42, 15, 20, .45)); }
+.fb-string.draft { stroke-dasharray: 2 8; }
+/* After the answer: green is right, the faint dashes are wrong, gold is the answer you missed. */
+.fb-string.right { stroke: var(--gran-lys); }
+.fb-string.wrong { stroke: var(--papir); stroke-dasharray: 6 8; opacity: .5; }
+.fb-string.answer { stroke: var(--lys); stroke-width: 3; stroke-dasharray: 2 7; }
+.forbind-phone #f-check { position: sticky; bottom: max(var(--s4), env(safe-area-inset-bottom)); }
+.forbind-phone.revealed .k-status { order: -1; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

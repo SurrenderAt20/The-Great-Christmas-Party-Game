@@ -8,9 +8,12 @@ import {
   describeError,
 } from "./firebase.js?v=2";
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
-import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
+import { DREJEBOG, LOBBY_STATE, sections } from "./drejebog.js?v=2";
 import { loadSounds, labelFor, MUSIC_GROUP } from "./sounds.js?v=2";
-import { ICONS, teamList, playingTeams, nextFreeTeamId, nameOf, formatLabel, TEAM_IDS } from "./teams.js?v=2";
+import { teamColor, teamList, playingTeams, nextFreeTeamId, nameOf, formatLabel, TEAM_IDS } from "./teams.js?v=2";
+import { GUESSES, COUNTDOWN, pointsFor, progress } from "./kendis.js?v=2";
+import { SECONDS, formatKm, secondsLeft } from "./sted.js?v=2";
+import { COUNTDOWN as FB_COUNTDOWN, randomId, shuffle, formatPoints } from "./forbind.js?v=2";
 import {
   ref,
   get,
@@ -22,7 +25,11 @@ import {
   orderByChild,
   limitToLast,
   runTransaction,
+  increment,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
+import { watchVersion } from "./version.js?v=2";
+
+watchVersion();
 
 const { auth, db } = adminFirebase();
 const app = document.getElementById("app");
@@ -33,8 +40,13 @@ let code = null;
 let games = [];
 let game = {};
 let unsubscribe = null;
-let newTeamIcon = ICONS[0];
 let newTeamMax = 2;
+let kendisser = null; // the people for "Kender du typen", from content/kendisser
+let steder = null; // the places for "Hvor i verden?", from content/steder
+let braetter = null; // the boards for "Hvad hører sammen?", from content/forbind
+let serverOffset = 0;
+onValue(ref(db, ".info/serverTimeOffset"), (snap) => (serverOffset = snap.val() || 0));
+const serverNow = () => Date.now() + serverOffset;
 
 start();
 
@@ -52,21 +64,26 @@ async function start() {
   }
   if (!isAdmin) return renderNotAdmin(user);
 
-  try {
-    games = await loadGames();
-  } catch (err) {
-    return renderMessage("Kan ikke hente spil", describeError(err));
-  }
-  if (!games.length) {
-    return renderMessage(
-      "Intet spil endnu",
-      "Åbn storskærmen på /screen. Den opretter et spil, som du så kan styre herfra.",
-      '<button class="primary" data-action="reload">Tjek igen</button>',
-    );
-  }
-  const saved = read(GAME_KEY);
-  renderSkeleton();
-  openGame(games.some((g) => g.code === saved) ? saved : games[0].code);
+  watchGames();
+  get(ref(db, "content/kendisser"))
+    .then((snap) => {
+      kendisser = toList(snap.val());
+      renderControls();
+    })
+    .catch(() => (kendisser = []));
+  get(ref(db, "content/steder"))
+    .then((snap) => {
+      steder = toList(snap.val());
+      renderControls();
+    })
+    .catch(() => (steder = []));
+  get(ref(db, "content/forbind"))
+    .then((snap) => {
+      const value = snap.val();
+      braetter = (Array.isArray(value) ? value : Object.values(value || {})).filter((b) => b?.pairs?.length);
+      renderControls();
+    })
+    .catch(() => (braetter = []));
 }
 
 // ---------- Login ----------
@@ -92,28 +109,69 @@ function renderNotAdmin(user) {
 function renderMessage(title, text, extra = "") {
   app.className = "join admin";
   app.innerHTML = `
-    <p class="game-name">The Great Christmas Party Game</p>
-    <h1>${title}</h1>
+    <header class="page-head brand-head">
+      <svg class="brand-heart" aria-hidden="true"><use href="#hjerte"/></svg>
+      <p class="game-name">The Great Christmas Party Game</p>
+      <h1>${title}</h1>
+    </header>
     <p class="lede">${text}</p>
     <div class="stack">${extra}</div>`;
 }
 
 // ---------- Games ----------
 
-async function loadGames() {
-  const snap = await get(query(ref(db, "games"), orderByChild("meta/createdAt"), limitToLast(30)));
-  const list = [];
-  snap.forEach((child) => {
-    const val = child.val() || {};
-    if (val.meta) {
-      list.push({
-        code: child.key,
-        createdAt: val.meta.createdAt || 0,
-        players: Object.keys(val.players || {}).length,
+// The list of games stays live: games the screens create (or the admin deletes) show up at once.
+let skeletonShown = false;
+function watchGames() {
+  onValue(
+    query(ref(db, "games"), orderByChild("meta/createdAt"), limitToLast(30)),
+    (snap) => {
+      const list = [];
+      snap.forEach((child) => {
+        const val = child.val() || {};
+        if (val.meta) {
+          list.push({
+            code: child.key,
+            createdAt: val.meta.createdAt || 0,
+            players: Object.keys(val.players || {}).length,
+            screen: Boolean(val.screen),
+          });
+        }
       });
-    }
-  });
-  return list.sort((a, b) => b.createdAt - a.createdAt);
+      games = list.sort((a, b) => b.createdAt - a.createdAt);
+
+      if (!games.length) {
+        skeletonShown = false;
+        unsubscribe?.();
+        code = null;
+        return renderMessage(
+          "Intet spil endnu",
+          "Åbn storskærmen på /screen. Den opretter et spil, som du så kan styre herfra.",
+        );
+      }
+      if (!skeletonShown) {
+        skeletonShown = true;
+        renderSkeleton();
+        return openGame(pickGame(read(GAME_KEY)));
+      }
+      const current = games.find((g) => g.code === code);
+      // The game was deleted, or a screen just made a new game while this one has no screen and nobody in it.
+      if (!current || (!current.screen && !current.players && games.some((g) => g.screen))) {
+        return openGame(pickGame(null));
+      }
+      renderGameBar();
+      renderGameList();
+    },
+    (err) => renderMessage("Kan ikke hente spil", describeError(err)),
+  );
+}
+
+// The game to show: the remembered one if its screen is on, else the newest with a screen on.
+function pickGame(saved) {
+  const withScreen = games.filter((g) => g.screen);
+  if (withScreen.some((g) => g.code === saved)) return saved;
+  if (withScreen.length) return withScreen[0].code;
+  return games.some((g) => g.code === saved) ? saved : games[0].code;
 }
 
 function openGame(newCode) {
@@ -141,6 +199,7 @@ function renderSkeleton() {
   app.className = "admin-page";
   app.innerHTML = `
     <header class="admin-head">
+      <svg class="brand-heart" aria-hidden="true"><use href="#hjerte"/></svg>
       <p class="game-name">The Great Christmas Party Game</p>
       <div id="game-bar"></div>
     </header>
@@ -198,7 +257,7 @@ function renderGameList() {
         <span class="game-row-code">${g.code}</span>
         <span class="game-row-meta">${g.createdAt ? `${fmt.format(new Date(g.createdAt))}, ` : ""}${g.players} ${
           g.players === 1 ? "spiller" : "spillere"
-        }${g.code === code ? " (vises nu)" : ""}</span>
+        }${g.screen ? ", storskærm tændt" : ""}${g.code === code ? " (styres nu)" : ""}</span>
         <button class="text-button danger" data-action="delete-game" data-id="${g.code}"
           aria-label="Slet spil ${g.code}">Slet</button>
       </li>`,
@@ -208,7 +267,10 @@ function renderGameList() {
 
 function renderGameBar() {
   const options = games
-    .map((g) => `<option value="${g.code}" ${g.code === code ? "selected" : ""}>Spil ${g.code}</option>`)
+    .map(
+      (g) =>
+        `<option value="${g.code}" ${g.code === code ? "selected" : ""}>Spil ${g.code}${g.screen ? " (storskærm tændt)" : ""}</option>`,
+    )
     .join("");
   document.getElementById("game-bar").innerHTML = `
     <label class="game-picker">
@@ -267,10 +329,408 @@ function renderControls() {
       <div><dt>Næste</dt><dd>${next ? escape(next.title) : "Det her er sidste del"}</dd></div>
       ${step.answer ? `<div><dt>Svar</dt><dd>${escape(step.answer)}</dd></div>` : ""}
     </dl>
+    ${step.type === "kendis" ? kendisControls() : ""}
+    ${step.type === "sted" ? stedControls() : ""}
+    ${step.type === "forbind" ? forbindControls() : ""}
+    ${chapterNav(s.step)}
     <div class="text-actions">
       <button class="text-button" data-action="lobby">Tilbage til lobbyen</button>
       <button class="text-button" data-action="new-game">Nyt spil med samme spillere</button>
     </div>`;
+}
+
+// Every chapter, with a way to jump straight to it or skip the one that is on now.
+function chapterNav(current) {
+  const list = sections();
+  const here = list.findIndex((p) => current >= p.start && current <= p.end);
+  const nextPart = list[here + 1];
+  const skip =
+    list[here]?.chapter && nextPart
+      ? `<button class="secondary" data-action="goto" data-step="${nextPart.start}">Spring ${escape(
+          list[here].chapter,
+        )} over</button>`
+      : "";
+  return `
+    <div class="chapter-nav">
+      <h3>Kapitler</h3>
+      <ol class="chapter-list">
+        ${list
+          .map(
+            (p, i) => `
+          <li class="chapter-row${i === here ? " current" : ""}">
+            <span>${escape(p.label)}</span>
+            ${
+              i === here
+                ? `<span class="chapter-now">Nu${p.end > p.start ? `, del ${current - p.start + 1} af ${p.end - p.start + 1}` : ""}</span>`
+                : `<button class="text-button" data-action="goto" data-step="${p.start}"
+                     aria-label="Gå til ${escape(p.label)}">Gå hertil</button>`
+            }
+          </li>`,
+          )
+          .join("")}
+      </ol>
+      ${skip}
+    </div>`;
+}
+
+// Leaving a round that is still running needs a yes: the round stays where it is until someone comes back.
+function okToLeave(target) {
+  const s = state();
+  if (target === s.step) return false;
+  const type = DREJEBOG[s.step]?.type;
+  const running =
+    (type === "kendis" && ["open", "countdown"].includes(game.kendis?.status)) ||
+    (type === "sted" && game.sted?.status === "open") ||
+    (type === "forbind" && ["open", "countdown"].includes(game.forbind?.status));
+  return !running || confirm("Runden er ikke færdig endnu. Gå videre alligevel? Den står og venter, til I kommer tilbage.");
+}
+
+// ---------- Kender du typen ----------
+
+function kendisControls() {
+  if (!game.state) return "";
+  if (kendisser === null) return '<div class="kendis-admin"><p class="small">Henter typerne …</p></div>';
+  if (!kendisser.length) {
+    return `<div class="kendis-admin"><p class="small">Der er ingen typer endnu. De ligger i databasen under
+      content/kendisser.</p></div>`;
+  }
+  const k = game.kendis;
+  if (!k) {
+    return `
+      <div class="kendis-admin">
+        <p class="phase-detail">Type 1 af ${kendisser.length}: <strong>${escape(kendisser[0].name)}</strong></p>
+        <button class="primary big" data-action="kendis-start" data-id="0">Start type 1</button>
+      </div>`;
+  }
+
+  const item = kendisser[k.index] || {};
+  const clues = item.clues || [];
+  const nextIndex = k.index + 1;
+  let actions = "";
+  if (k.status === "open") {
+    // The answer only comes when every team is done: right, or out of guesses.
+    const waiting = playingTeams(game.teams, game.teamOf, game.players)
+      .map((t) => ({ t, p: progress(t.id, k, game.guesses, game.verdicts) }))
+      .filter(({ p }) => !p.done);
+    const allClues = k.clue >= clues.length;
+    actions = waiting.length
+      ? `
+        <button class="primary big" data-action="kendis-clue" ${allClues ? "disabled" : ""}>
+          ${allClues ? "Alle ledetråde er vist" : `Vis ledetråd ${k.clue + 1}`}</button>
+        <p class="small">Venter på ${waiting
+          .map(({ t, p }) => `${escape(t.name)} (${p.pending ? "tjekker" : `${p.left} gæt tilbage`})`)
+          .join(", ")}. Svaret vises først, når alle hold har gættet rigtigt eller brugt deres ${GUESSES} gæt.</p>
+        <button class="text-button danger" data-action="kendis-force">Vis svaret nu alligevel</button>`
+      : `
+        <p class="small">Alle hold har gættet. Storskærmen starter nedtællingen.</p>
+        <button class="secondary" data-action="kendis-countdown">Start nedtælling</button>`;
+  } else if (k.status === "countdown") {
+    actions = `
+      <p class="phase">${state().paused ? "Nedtælling på pause" : `Svaret kommer om ${k.countdown}`}</p>
+      <button class="secondary" data-action="kendis-reveal">Vis svaret nu</button>`;
+  } else if (nextIndex < kendisser.length) {
+    actions = `
+      <button class="primary big" data-action="kendis-start" data-id="${nextIndex}">Start type ${nextIndex + 1}</button>
+      <p class="small">Type ${nextIndex + 1} er ${escape(kendisser[nextIndex].name)}.</p>`;
+  } else {
+    actions = '<p class="small">Det var den sidste type. Tryk Næste for at gå videre.</p>';
+  }
+
+  const teams = playingTeams(game.teams, game.teamOf, game.players).map((t) => {
+    const p = progress(t.id, k, game.guesses, game.verdicts);
+    const rows = p.list
+      .map((g) => {
+        const verdict = g.verdict ? (g.verdict.ok ? `Rigtigt, ${g.verdict.points} point` : "Forkert") : "Tjekker";
+        const approve =
+          g.verdict && !g.verdict.ok && !p.right
+            ? `<button class="text-button" data-action="kendis-approve" data-id="${t.id}" data-n="${g.n}">Godkend</button>`
+            : "";
+        return `
+          <li class="admin-guess ${g.verdict ? (g.verdict.ok ? "right" : "wrong") : "pending"}">
+            <span class="admin-guess-text">${escape(g.text)}</span>
+            <span class="admin-guess-meta">${nameOf(g.by)}, ledetråd ${g.clue}. ${verdict}</span>
+            ${approve}
+          </li>`;
+      })
+      .join("");
+    const state = p.right ? "Gættet" : p.done ? "Ingen gæt tilbage" : `${p.left} gæt tilbage`;
+    return `
+      <div class="admin-guesses" style="--team:${t.color}">
+        <p class="admin-guesses-head"><span>${teamLabel(t)}</span><span class="count">${state}</span></p>
+        ${rows ? `<ul>${rows}</ul>` : ""}
+      </div>`;
+  });
+
+  return `
+    <div class="kendis-admin">
+      <div class="kendis-answer">
+        ${item.image ? `<img src="${escape(item.image)}" alt="">` : ""}
+        <div>
+          <p class="small">Type ${k.index + 1} af ${kendisser.length}</p>
+          <p class="kendis-answer-name">${escape(item.name || "")}</p>
+          ${item.aliases?.length ? `<p class="small">Godtager også: ${item.aliases.map(escape).join(", ")}</p>` : ""}
+          ${item.hint ? `<p class="small">Vises for alle: ${escape(item.hint)}</p>` : ""}
+        </div>
+      </div>
+      <ol class="admin-clues">
+        ${clues
+          .map(
+            (c, i) => `<li class="${i < k.clue ? "shown" : ""}"><span class="clue-no">Ledetråd ${i + 1}, ${pointsFor(i + 1)} point</span>
+              ${escape(c)}</li>`,
+          )
+          .join("")}
+      </ol>
+      ${actions}
+      ${teams.join("")}
+      <button class="text-button" data-action="kendis-start" data-id="${k.index}">Start typen forfra</button>
+    </div>`;
+}
+
+async function startKendis(index) {
+  const item = kendisser[index];
+  if (!item) return;
+  const k = game.kendis;
+  // A fresh key per start, so old guesses never count.
+  const key = `${index}-${Date.now().toString(36)}`;
+  if (k && k.index === index) {
+    if (!confirm("Start typen forfra? Gættene bliver slettet, og pointene fra den bliver trukket fra igen.")) return;
+    const undo = { [`guesses/${k.key}`]: null, [`verdicts/${k.key}`]: null };
+    for (const [team, list] of Object.entries(game.verdicts?.[k.key] || {})) {
+      const points = Object.values(list).reduce((sum, v) => sum + (v.ok ? v.points : 0), 0);
+      if (points) undo[`scores/${team}`] = increment(-points);
+    }
+    await update(ref(db, `games/${code}`), undo);
+  }
+  await set(ref(db, `secrets/${code}/kendis`), {
+    key,
+    name: item.name,
+    aliases: item.aliases || [],
+    image: item.image || "",
+    clues: item.clues || [],
+  });
+  await set(ref(db, `games/${code}/kendis`), {
+    key,
+    index,
+    total: kendisser.length,
+    clue: 1,
+    clueCount: (item.clues || []).length,
+    hint: item.hint || null,
+    clues: (item.clues || []).slice(0, 1),
+    status: "open",
+  });
+}
+
+function toList(value) {
+  if (!value) return [];
+  return (Array.isArray(value) ? value : Object.values(value)).filter((x) => x && x.name);
+}
+
+// ---------- Hvor i verden? ----------
+
+function stedControls() {
+  if (!game.state) return "";
+  if (steder === null) return '<div class="kendis-admin"><p class="small">Henter destinationerne …</p></div>';
+  if (!steder.length) {
+    return `<div class="kendis-admin"><p class="small">Der er ingen destinationer endnu. De ligger i databasen under
+      content/steder.</p></div>`;
+  }
+  const st = game.sted;
+  if (!st) {
+    return `
+      <div class="kendis-admin">
+        <p class="phase-detail">Destination 1 af ${steder.length}: <strong>${escape(steder[0].name)}</strong></p>
+        <button class="primary big" data-action="sted-start" data-id="0">Start destination 1</button>
+        <p class="small">Billedet kommer på storskærmen, og de ${SECONDS} sekunder starter med det samme.</p>
+      </div>`;
+  }
+
+  const item = steder[st.index] || {};
+  const nextIndex = st.index + 1;
+  const people = joinedPlayers();
+  const pins = game.pins?.[st.key] || {};
+  let body = "";
+  if (st.status === "open") {
+    const missing = people.filter((c) => !pins[c.id]);
+    body = `
+      <p class="phase" id="admin-timer">${timerText(st)}</p>
+      <p class="small">${people.length - missing.length} af ${people.length} har sat en nål.${
+        missing.length ? ` Mangler: ${namesListOf(missing)}.` : ""
+      }</p>
+      <button class="text-button danger" data-action="sted-stop">Stop tiden nu</button>`;
+  } else {
+    const results = st.results || {};
+    const rows = people
+      .map((c) => ({ c, r: results[c.id] }))
+      .sort((a, b) => (a.r?.rank ?? 99) - (b.r?.rank ?? 99))
+      .map(
+        ({ c, r }) => `
+          <li class="admin-guess ${r?.points ? "right" : ""}">
+            <span class="admin-guess-text">${r ? `${r.rank}. ` : ""}${c.name}</span>
+            <span class="admin-guess-meta">${r ? `${formatKm(r.km)}, ${r.points} point` : "Ingen nål"}</span>
+          </li>`,
+      )
+      .join("");
+    body = `
+      <div class="admin-guesses"><ul>${rows}</ul></div>
+      ${
+        nextIndex < steder.length
+          ? `<button class="primary big" data-action="sted-start" data-id="${nextIndex}">Start destination ${nextIndex + 1}</button>
+             <p class="small">Destination ${nextIndex + 1} er ${escape(steder[nextIndex].name)}.</p>`
+          : '<p class="small">Det var den sidste destination. Tryk Næste for at gå videre.</p>'
+      }`;
+  }
+  return `
+    <div class="kendis-admin">
+      <div class="kendis-answer">
+        ${item.image ? `<img src="${escape(item.image)}" alt="">` : ""}
+        <div>
+          <p class="small">Destination ${st.index + 1} af ${steder.length}</p>
+          <p class="kendis-answer-name">${escape(item.name || "")}</p>
+          ${item.note ? `<p class="small">${escape(item.note)}</p>` : ""}
+        </div>
+      </div>
+      ${body}
+      <button class="text-button" data-action="sted-start" data-id="${st.index}">Start destinationen forfra</button>
+    </div>`;
+}
+
+function timerText(st) {
+  const left = secondsLeft(st, serverNow());
+  if (!st.endsAt) return `${left} sekunder tilbage (pause)`;
+  return left > 0 ? `${left} sekunder tilbage` : "Tiden er gået";
+}
+setInterval(() => {
+  const el = document.getElementById("admin-timer");
+  if (el && game.sted?.status === "open") el.textContent = timerText(game.sted);
+}, 500);
+
+async function startSted(index) {
+  const item = steder[index];
+  if (!item) return;
+  const st = game.sted;
+  if (st && st.index === index) {
+    if (!confirm("Start destinationen forfra? Nålene bliver slettet, og pointene fra den bliver trukket fra igen.")) return;
+    const undo = { [`pins/${st.key}`]: null };
+    const perTeam = {};
+    for (const [id, r] of Object.entries(st.results || {})) {
+      const team = game.teamOf?.[id];
+      if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
+    }
+    for (const [team, points] of Object.entries(perTeam)) undo[`scores/${team}`] = increment(-points);
+    await update(ref(db, `games/${code}`), undo);
+  }
+  const key = `${index}-${Date.now().toString(36)}`;
+  await set(ref(db, `secrets/${code}/sted`), { key, name: item.name, note: item.note || "", lat: item.lat, lng: item.lng });
+  await set(ref(db, `games/${code}/sted`), {
+    key,
+    index,
+    total: steder.length,
+    image: item.image || "",
+    status: "open",
+    endsAt: serverNow() + SECONDS * 1000,
+  });
+}
+
+// ---------- Hvad hører sammen? ----------
+
+const fbLabel = (item = {}) =>
+  `${item.image ? `<img class="fb-thumb" src="${escape(item.image)}" alt="">` : ""}${escape(item.text || "")}`;
+
+function forbindControls() {
+  if (!game.state) return "";
+  if (braetter === null) return '<div class="kendis-admin"><p class="small">Henter brætterne …</p></div>';
+  if (!braetter.length) {
+    return `<div class="kendis-admin"><p class="small">Der er ingen brætter endnu. De ligger i databasen under
+      content/forbind.</p></div>`;
+  }
+  const fb = game.forbind;
+  if (!fb) {
+    return `
+      <div class="kendis-admin">
+        <p class="phase-detail">Bræt 1 af ${braetter.length}: <strong>${escape(braetter[0].title || "")}</strong></p>
+        <button class="primary big" data-action="forbind-start" data-id="0">Start bræt 1</button>
+        <p class="small">Kasserne kommer på storskærmen og telefonerne. Svaret vises, når alle har trykket Tjek.</p>
+      </div>`;
+  }
+
+  const item = braetter[fb.index] || { pairs: [] };
+  const nextIndex = fb.index + 1;
+  const people = joinedPlayers();
+  const links = game.links?.[fb.key] || {};
+  let body = "";
+  if (fb.status === "open") {
+    const missing = people.filter((c) => !links[c.id]);
+    body = `
+      <p class="small">${people.length - missing.length} af ${people.length} har trykket Tjek.${
+        missing.length ? ` Mangler: ${namesListOf(missing)}.` : ""
+      }</p>
+      <button class="text-button danger" data-action="forbind-force">Vis svaret nu alligevel</button>`;
+  } else if (fb.status === "countdown") {
+    body = `<p class="phase">${state().paused ? "Nedtælling på pause" : `Svaret kommer om ${fb.countdown}`}</p>`;
+  } else {
+    const results = fb.results || {};
+    const rows = people
+      .map((c) => ({ c, r: results[c.id] }))
+      .sort((a, b) => (b.r?.correct ?? -1) - (a.r?.correct ?? -1))
+      .map(
+        ({ c, r }) => `
+          <li class="admin-guess ${r?.points ? "right" : ""}">
+            <span class="admin-guess-text">${c.name}</span>
+            <span class="admin-guess-meta">${r ? `${r.correct} af ${r.total} rigtige, ${formatPoints(r.points)} point` : "Trykkede ikke Tjek"}</span>
+          </li>`,
+      )
+      .join("");
+    body = `
+      <div class="admin-guesses"><ul>${rows}</ul></div>
+      ${
+        nextIndex < braetter.length
+          ? `<button class="primary big" data-action="forbind-start" data-id="${nextIndex}">Start bræt ${nextIndex + 1}</button>
+             <p class="small">Bræt ${nextIndex + 1} er ${escape(braetter[nextIndex].title || "")}.</p>`
+          : '<p class="small">Det var det sidste bræt. Tryk Næste for at gå videre.</p>'
+      }`;
+  }
+  return `
+    <div class="kendis-admin">
+      <p class="small">Bræt ${fb.index + 1} af ${braetter.length}</p>
+      <p class="kendis-answer-name">${escape(item.title || "")}</p>
+      <ol class="fb-admin-pairs">
+        ${item.pairs.map((p) => `<li><span>${fbLabel(p.left)}</span><span aria-hidden="true">til</span><span>${fbLabel(p.right)}</span></li>`).join("")}
+      </ol>
+      ${body}
+      <button class="text-button" data-action="forbind-start" data-id="${fb.index}">Start brættet forfra</button>
+    </div>`;
+}
+
+async function startForbind(index) {
+  const item = braetter[index];
+  if (!item) return;
+  const fb = game.forbind;
+  if (fb && fb.index === index) {
+    if (!confirm("Start brættet forfra? Svarene bliver slettet, og pointene fra det bliver trukket fra igen.")) return;
+    const undo = { [`links/${fb.key}`]: null };
+    const perTeam = {};
+    for (const [id, r] of Object.entries(fb.results || {})) {
+      const team = game.teamOf?.[id];
+      if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
+    }
+    for (const [team, points] of Object.entries(perTeam)) undo[`scores/${team}`] = increment(-points);
+    await update(ref(db, `games/${code}`), undo);
+  }
+  // New ids every time, and each column shuffled on its own.
+  const pairs = item.pairs.map((p) => ({ left: { ...p.left, id: randomId() }, right: { ...p.right, id: randomId() } }));
+  const answer = Object.fromEntries(pairs.map((p) => [p.left.id, p.right.id]));
+  const clean = ({ id, text, image }) => ({ id, text: text || "", image: image || "" });
+  const key = `${index}-${Date.now().toString(36)}`;
+  await set(ref(db, `secrets/${code}/forbind`), { key, answer });
+  await set(ref(db, `games/${code}/forbind`), {
+    key,
+    index,
+    total: braetter.length,
+    title: item.title || "",
+    left: shuffle(pairs.map((p) => clean(p.left))),
+    right: shuffle(pairs.map((p) => clean(p.right))),
+    status: "open",
+  });
 }
 
 function namesListOf(chars) {
@@ -310,7 +770,7 @@ function renderTeams() {
           <article class="team-card" style="--team:${t.color}">
             <header class="team-head">
               <h3>${label}</h3>
-              <span class="points" aria-label="${points} point">${points}</span>
+              <span class="points" aria-label="${formatPoints(points)} point">${formatPoints(points)}</span>
             </header>
             <div class="point-buttons">
               <button data-action="team-points" data-id="${t.id}" data-delta="-1" aria-label="Træk et point fra ${t.name}">−1</button>
@@ -369,7 +829,7 @@ function renderTeams() {
 }
 
 function teamLabel(t) {
-  return `${t.icon ? `<span class="team-icon" aria-hidden="true">${t.icon}</span>` : ""}${escape(t.name)}`;
+  return `<span class="swatch" style="--team:${t.color}" aria-hidden="true"></span>${escape(t.name)}`;
 }
 
 // A dropdown to move a player to another team. Full teams can't be picked.
@@ -378,7 +838,7 @@ function moveSelect(id, current, created) {
     .map((t) => {
       const full = t.members.length >= t.max && t.id !== current;
       return `<option value="${t.id}" ${t.id === current ? "selected" : ""} ${full ? "disabled" : ""}>
-        ${t.icon} ${escape(t.name)}${full ? " (fuldt)" : ""}</option>`;
+        ${escape(t.name)}${full ? " (fuldt)" : ""}</option>`;
     })
     .join("");
   return `
@@ -400,18 +860,8 @@ function buildTeamForm() {
       <span class="field-label">Navn</span>
       <input name="name" maxlength="24" autocomplete="off" required placeholder="Fx Nisserne">
     </label>
-    <fieldset class="field">
-      <legend class="field-label">Ikon</legend>
-      <div class="icon-picker">
-        ${ICONS.map(
-          (icon, i) => `
-          <label class="icon-option">
-            <input type="radio" name="icon" value="${icon}" ${i === 0 ? "checked" : ""}>
-            <span aria-hidden="true">${icon}</span>
-          </label>`,
-        ).join("")}
-      </div>
-    </fieldset>
+    <p class="field-note"><span class="swatch" id="new-color" aria-hidden="true"></span>
+      <span id="new-color-text">Holdet får den farve på storskærmen.</span></p>
     <div class="field">
       <span class="field-label" id="max-label">Pladser</span>
       <span class="stepper" role="group" aria-labelledby="max-label">
@@ -428,9 +878,6 @@ function buildTeamForm() {
     newTeamMax = Math.min(CHARACTERS.length, Math.max(1, newTeamMax + Number(btn.dataset.formMax)));
     form.querySelector("#new-max").textContent = newTeamMax;
   });
-  form.addEventListener("change", (e) => {
-    if (e.target.name === "icon") newTeamIcon = e.target.value;
-  });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = form.elements.name.value.trim();
@@ -438,7 +885,7 @@ function buildTeamForm() {
     const id = nextFreeTeamId(game.teams);
     if (!id) return toast("Der kan højst være seks hold.");
     try {
-      await set(ref(db, `games/${code}/teams/${id}`), { name, icon: newTeamIcon, max: newTeamMax });
+      await set(ref(db, `games/${code}/teams/${id}`), { name, icon: "", max: newTeamMax });
       form.elements.name.value = "";
       toast(`${name} er oprettet.`, "ok");
     } catch (err) {
@@ -451,6 +898,7 @@ function renderTeamForm() {
   const form = document.getElementById("team-form");
   const full = !nextFreeTeamId(game.teams);
   form.hidden = state().phase !== "lobby" || full;
+  if (!full) form.querySelector("#new-color").style.setProperty("--team", teamColor(nextFreeTeamId(game.teams)));
 }
 
 // ---------- Sounds ----------
@@ -508,7 +956,7 @@ app.addEventListener("click", async (e) => {
   if (!btn || btn.disabled) return;
   const { action, id, path } = btn.dataset;
   try {
-    await act(action, { id, path, delta: Number(btn.dataset.delta) });
+    await act(action, { id, path, n: btn.dataset.n, delta: Number(btn.dataset.delta), step: btn.dataset.step });
   } catch (err) {
     toast(describeError(err));
   }
@@ -528,7 +976,7 @@ app.addEventListener("change", async (e) => {
   }
 });
 
-async function act(action, { id, path, delta }) {
+async function act(action, { id, path, n, delta, step }) {
   const s = state();
   const stateRef = ref(db, `games/${code}/state`);
   switch (action) {
@@ -560,11 +1008,32 @@ async function act(action, { id, path, delta }) {
       return set(stateRef, { ...LOBBY_STATE, phase: "playing" });
     }
     case "next":
-      return update(stateRef, { step: Math.min(s.step + 1, DREJEBOG.length - 1), reveal: false, showScores: false });
     case "back":
-      return update(stateRef, { step: Math.max(s.step - 1, 0), reveal: false, showScores: false });
-    case "pause":
-      return update(stateRef, { paused: !s.paused });
+    case "goto": {
+      const target =
+        action === "next"
+          ? Math.min(s.step + 1, DREJEBOG.length - 1)
+          : action === "back"
+            ? Math.max(s.step - 1, 0)
+            : Math.max(0, Math.min(Number(step) || 0, DREJEBOG.length - 1));
+      if (!okToLeave(target)) return;
+      return update(stateRef, { step: target, reveal: false, showScores: false });
+    }
+    case "pause": {
+      // A running "Hvor i verden?" clock stops too, and keeps the seconds that were left.
+      const st = game.sted;
+      const changes = { "state/paused": !s.paused };
+      if (DREJEBOG[s.step]?.type === "sted" && st?.status === "open") {
+        if (!s.paused && st.endsAt) {
+          changes["sted/endsAt"] = null;
+          changes["sted/remaining"] = Math.max(0, st.endsAt - serverNow());
+        } else if (s.paused && !st.endsAt) {
+          changes["sted/endsAt"] = serverNow() + (st.remaining || 0);
+          changes["sted/remaining"] = null;
+        }
+      }
+      return update(ref(db, `games/${code}`), changes);
+    }
     case "reveal":
       return update(stateRef, { reveal: !s.reveal });
     case "scores":
@@ -574,7 +1043,20 @@ async function act(action, { id, path, delta }) {
       return set(stateRef, LOBBY_STATE);
     case "new-game":
       if (!confirm("Start et nyt spil med de samme spillere? Holdene og pointene nulstilles.")) return;
-      return update(ref(db, `games/${code}`), { state: LOBBY_STATE, teams: null, teamOf: null, scores: null });
+      await remove(ref(db, `secrets/${code}`));
+      return update(ref(db, `games/${code}`), {
+        state: LOBBY_STATE,
+        teams: null,
+        teamOf: null,
+        scores: null,
+        kendis: null,
+        guesses: null,
+        verdicts: null,
+        sted: null,
+        pins: null,
+        forbind: null,
+        links: null,
+      });
     case "team-points":
       return runTransaction(ref(db, `games/${code}/scores/${id}`), (v) => (v || 0) + delta);
     case "max": {
@@ -599,11 +1081,57 @@ async function act(action, { id, path, delta }) {
       const g = games.find((x) => x.code === id);
       const who = g?.players ? ` ${g.players} ${g.players === 1 ? "spiller" : "spillere"} er med i det.` : "";
       if (!confirm(`Slet spil ${id}? Det kan ikke fortrydes.${who}`)) return;
+      // The live list picks another game by itself (a screen that showed this one makes a new game).
       await remove(ref(db, `games/${id}`));
-      games = games.filter((x) => x.code !== id);
-      if (!games.length) return location.reload();
-      if (id === code) return openGame(games[0].code);
-      return renderGameList();
+      await remove(ref(db, `secrets/${id}`)).catch(() => {});
+      return;
+    }
+    case "forbind-start":
+      return startForbind(Number(id));
+    case "forbind-force":
+      if (!confirm("Ikke alle har trykket Tjek. Vis svaret alligevel? De, der ikke er færdige, får 0 point.")) return;
+      return update(ref(db, `games/${code}/forbind`), { status: "countdown", countdown: FB_COUNTDOWN });
+    case "sted-start":
+      return startSted(Number(id));
+    case "sted-stop":
+      if (!confirm("Stop tiden nu? Nålene låses, og svaret vises.")) return;
+      return update(ref(db, `games/${code}/sted`), { endsAt: serverNow() - 2000, remaining: null });
+    case "kendis-start":
+      return startKendis(Number(id));
+    case "kendis-clue": {
+      const k = game.kendis;
+      const clues = kendisser[k.index]?.clues || [];
+      if (k.clue >= clues.length) return;
+      return update(ref(db, `games/${code}/kendis`), { clue: k.clue + 1, clues: clues.slice(0, k.clue + 1) });
+    }
+    case "kendis-countdown":
+      return update(ref(db, `games/${code}/kendis`), { status: "countdown", countdown: COUNTDOWN });
+    case "kendis-force":
+      if (!confirm("Ikke alle hold har gættet færdig. Vis svaret alligevel? Brug det kun, hvis spillet sidder fast.")) return;
+    // falls through
+    case "kendis-reveal": {
+      // When the answer comes, every clue is shown too.
+      const item = kendisser[game.kendis.index];
+      const clues = item.clues || [];
+      return update(ref(db, `games/${code}/kendis`), {
+        status: "revealed",
+        countdown: 0,
+        clues,
+        clue: Math.max(1, clues.length),
+        reveal: { name: item.name, image: item.image || "" },
+      });
+    }
+    case "kendis-approve": {
+      // A guess the spell check missed (a nickname, say): count it as right.
+      const k = game.kendis;
+      const guess = game.guesses?.[k.key]?.[id]?.[n];
+      if (!guess) return;
+      const points = pointsFor(guess.clue);
+      if (!confirm(`Godkend "${guess.text}" som rigtigt? ${points} point til holdet.`)) return;
+      return update(ref(db, `games/${code}`), {
+        [`verdicts/${k.key}/${id}/${n}`]: { ok: true, points, as: kendisser[k.index].name, manual: true },
+        [`scores/${id}`]: increment(points),
+      });
     }
     case "sound":
       flash(path);

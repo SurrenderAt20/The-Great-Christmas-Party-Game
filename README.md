@@ -12,6 +12,29 @@ Browser party game for the julefrokost, hosted on Firebase (https://the-great-ch
 
 Put audio files in `public/audio/<group>/`. A folder named after a character (`kasper`, `lasse` …) holds that person's lines; `klar.*` plays automatically when they join. `musik/` is background music. Any other folder becomes a group on the soundboard. `audio/manifest.json` is rebuilt on every deploy.
 
+## Kender du typen (Kapitel 1)
+
+The people, clues and answers are kept out of this public repo. They live in Firebase under
+`/content/kendisser`, which only admins can read. Locally they sit in `content/kendisser.json`
+(ignored by git; see `content/kendisser.example.json` for the format), and the pictures go in
+`public/img/kendis/` (also ignored by git, but deployed). Upload after editing:
+
+```
+firebase database:set /content/kendisser content/kendisser.json
+firebase deploy --only hosting
+```
+
+## Hvor i verden? (Kapitel 2)
+
+Same idea: the places live in Firebase under `/content/steder` (admin only), locally in
+`content/steder.json` (ignored by git; see `content/steder.example.json`), with the photos in
+`public/img/steder/`. Each place needs a short `name` (shown on the map), `lat`, `lng` and an image, and can have a `note` shown under the name. Upload after editing:
+
+```
+firebase database:set /content/steder content/steder.json
+firebase deploy --only hosting
+```
+
 ## Admin access
 
 Only Google accounts listed under `/admins/<uid>` in the database can control a game. Add one with:
@@ -25,3 +48,15 @@ firebase database:set /admins/<uid> --data true
 ```
 firebase deploy
 ```
+
+## Hvad hører sammen? (Kapitel 3)
+
+Every board has a title and pairs of boxes; a box has a `text`, an `image` or both. The boards live
+in Firebase under `/content/forbind` (admin only), locally in `content/forbind.json` (ignored by git;
+see `content/forbind.example.json`), with the pictures in `public/img/forbind/` under neutral file
+names. Each right string gives half a point. Upload after editing:
+
+```
+firebase database:set /content/forbind content/forbind.json
+```
+

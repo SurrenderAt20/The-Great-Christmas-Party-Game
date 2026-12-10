@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- Local preview of the admin with fake data: open http://localhost:5180/design/admin-preview.html?s=lobby|title|kendis|sted|forbind|login -->
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <base href="/public/">
+  <script type="importmap">
+  { "imports": {
+      "http://localhost:5180/public/js/firebase.js?v=2": "/design/admin-stubs/firebase.js",
+      "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js": "/design/admin-stubs/database.js",
+      "http://localhost:5180/public/js/version.js?v=2": "data:text/javascript,export function watchVersion(){}"
+  } }
+  </script>
+</head>
+<body>
+  <script type="module">
+    // Load the real admin page into this one, then the real admin script.
+    const html = await (await fetch("admin.html", { cache: "no-cache" })).text();
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    doc.head.querySelectorAll('link[rel="stylesheet"]').forEach((l) => document.head.append(l));
+    document.body.innerHTML = doc.body.innerHTML.replace(/<script[\s\S]*?<\/script>/g, "");
+    await import("./js/admin.js?v=2");
+  </script>
+</body>
+</html>

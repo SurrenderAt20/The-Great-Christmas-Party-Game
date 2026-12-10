@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Fulde navn som vises, når svaret afsløres",
+    "aliases": [
+      "Andre svar der også er rigtige",
+      "Fx kun efternavnet"
+    ],
+    "hint": "Valgfrit: en regel alle ser, fx \"Gæt kun fornavnet\"",
+    "image": "img/kendis/et-neutralt-filnavn.jpg",
+    "clues": [
+      "Første ledetråd (giver 3 point)",
+      "Anden ledetråd (giver 3 point)",
+      "Tredje ledetråd (giver 2 point)",
+      "Fjerde ledetråd (giver 1 point)"
+    ]
+  }
+]

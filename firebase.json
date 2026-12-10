@@ -6,7 +6,8 @@
     ],
     "cleanUrls": true,
     "predeploy": [
-      "node \"$PROJECT_DIR/scripts/audio-manifest.mjs\""
+      "node \"$PROJECT_DIR/scripts/audio-manifest.mjs\"",
+      "node \"$PROJECT_DIR/scripts/version.mjs\""
     ],
     "headers": [
       {

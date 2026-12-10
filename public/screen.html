@@ -7,25 +7,60 @@
   <title>Storskærm – The Great Christmas Party Game</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=2">
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/screen.css?v=2">
   <script type="module" src="js/screen.js?v=2"></script>
 </head>
 <body class="screen-body">
+  <!-- Julehjerte: two paper strips woven into a heart. The handle and the outline take the text colour. -->
+  <svg width="0" height="0" class="defs" aria-hidden="true">
+    <defs>
+      <clipPath id="hjerte-form"><path d="M50 96 L13 59 A26 26 0 0 1 50 22 A26 26 0 0 1 87 59 Z"/></clipPath>
+      <symbol id="hjerte" viewBox="0 0 100 100">
+        <path d="M43 26 C42 6 58 6 57 26" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+        <g clip-path="url(#hjerte-form)">
+          <rect x="0" y="0" width="50" height="100" fill="#d21f37"/>
+          <rect x="50" y="0" width="50" height="100" fill="#fcfbf7"/>
+          <g transform="rotate(45 50 59)">
+            <rect x="24" y="33" width="13" height="13" fill="#fcfbf7"/><rect x="50" y="33" width="13" height="13" fill="#fcfbf7"/>
+            <rect x="37" y="46" width="13" height="13" fill="#fcfbf7"/><rect x="63" y="46" width="13" height="13" fill="#fcfbf7"/>
+            <rect x="24" y="59" width="13" height="13" fill="#fcfbf7"/><rect x="50" y="59" width="13" height="13" fill="#fcfbf7"/>
+            <rect x="37" y="72" width="13" height="13" fill="#fcfbf7"/><rect x="63" y="72" width="13" height="13" fill="#fcfbf7"/>
+            <rect x="37" y="33" width="13" height="13" fill="#d21f37"/><rect x="63" y="33" width="13" height="13" fill="#d21f37"/>
+            <rect x="24" y="46" width="13" height="13" fill="#d21f37"/><rect x="50" y="46" width="13" height="13" fill="#d21f37"/>
+            <rect x="37" y="59" width="13" height="13" fill="#d21f37"/><rect x="63" y="59" width="13" height="13" fill="#d21f37"/>
+            <rect x="24" y="72" width="13" height="13" fill="#d21f37"/><rect x="50" y="72" width="13" height="13" fill="#d21f37"/>
+          </g>
+        </g>
+        <path d="M50 96 L13 59 A26 26 0 0 1 50 22 A26 26 0 0 1 87 59 Z" fill="none" stroke="currentColor" stroke-width="4"/>
+      </symbol>
+    </defs>
+  </svg>
+
   <main class="screen" data-view="lobby">
     <header class="screen-head">
-      <h1 class="screen-title">The Great Christmas Party Game</h1>
-      <section class="join-box" aria-label="Sådan kommer du med">
-        <p class="join-step">Gå ind på <strong id="join-url"></strong></p>
-        <p class="join-step">og skriv koden</p>
+      <div class="brand">
+        <svg class="brand-heart" aria-hidden="true"><use href="#hjerte"/></svg>
+        <h1 class="screen-title">The Great<br>Christmas<br>Party Game</h1>
+      </div>
+      <section class="join-box paper" aria-label="Sådan kommer du med">
+        <p class="join-step">Gå ind på <strong id="join-url"></strong> og skriv koden</p>
         <p class="game-code" id="game-code" aria-live="polite">····</p>
       </section>
     </header>
 
-    <ol class="lineup" id="lineup" aria-label="Karakterer"></ol>
+    <ol class="lineup" id="lineup" aria-label="Pladserne"></ol>
     <ul class="team-chips" id="teams" aria-label="Holdene" hidden></ul>
     <section class="stage" id="stage" aria-live="polite" hidden></section>
-    <ol class="scoreboard" id="scoreboard" aria-label="Stillingen" hidden></ol>
+
+    <section class="scores" id="scores" aria-labelledby="scores-title" hidden>
+      <h2 class="scores-title" id="scores-title">Stillingen</h2>
+      <ol class="podium" id="scoreboard"></ol>
+      <div class="ticker" id="ticker" hidden>
+        <p class="ticker-name"><svg aria-hidden="true"><use href="#hjerte"/></svg>Seneste nyt</p>
+        <div class="ticker-run"><p class="ticker-track" id="ticker-track"></p></div>
+      </div>
+    </section>
 
     <footer class="screen-foot">
       <p class="status" id="status" aria-live="polite">Opretter spillet …</p>
