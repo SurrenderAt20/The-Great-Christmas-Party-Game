@@ -124,7 +124,7 @@ function showGame(code) {
   const onError = (err) => (statusEl.textContent = describeError(err));
   let first = true;
   let lastSoundId = null;
-  let lastReveal = null;
+  const revealedRounds = new Set(); // the rounds whose reveal has had its sound
   listeners = [
     onValue(
       ref(db, `games/${code}`),
@@ -141,11 +141,14 @@ function showGame(code) {
           if (!first && sound?.path) playSound(sound.path);
           lastSoundId = sound?.id ?? null;
         }
-        // A kendis or a place is revealed: a little magic.
-        const revealed =
-          [game.kendis, game.sted, game.forbind].filter((x) => x?.status === "revealed").map((x) => x.key).join("|") || null;
-        if (revealed && revealed !== lastReveal && !first) playSound("effekter/magi.mp3");
-        lastReveal = revealed;
+        // A round is revealed: a little magic, once per round. Rounds already revealed when the
+        // screen opens are skipped. (Firebase shows a write before the server accepts it, so a
+        // refused reveal flickers; counting by round keeps that from playing the sound again.)
+        for (const round of [game.kendis, game.sted, game.forbind]) {
+          if (round?.status !== "revealed" || revealedRounds.has(round.key)) continue;
+          revealedRounds.add(round.key);
+          if (!first) playSound("effekter/magi.mp3");
+        }
         first = false;
         judge();
         boardsDone();
@@ -511,6 +514,12 @@ function fitClues() {
 addEventListener("resize", fitClues);
 document.fonts?.ready.then(fitClues);
 
+// A news item for the ticker, or nothing. The database refuses a news item without lines, and
+// that would refuse the whole reveal with it (a round where nobody answered has no news).
+function newsItem(key, lines) {
+  return lines?.length ? { [`news/${key}`]: { at: serverTimestamp(), lines } } : {};
+}
+
 // Check new guesses against the answer and give points. Runs on the big screen only.
 const judged = new Set();
 async function judge() {
@@ -566,15 +575,8 @@ setInterval(() => {
       "kendis/clues": clues,
       "kendis/clue": Math.max(1, clues.length),
       "kendis/reveal": { name: secret.name, image: secret.image },
-      ...(k.practice
-        ? {}
-        : {
-            [`news/${k.key}`]: {
-              at: serverTimestamp(),
-              lines: kendisNews(secret.name, teams, game.guesses?.[k.key], game.verdicts?.[k.key]),
-            },
-          }),
-    }).catch(() => {});
+      ...(k.practice ? {} : newsItem(k.key, kendisNews(secret.name, teams, game.guesses?.[k.key], game.verdicts?.[k.key]))),
+    }).catch((err) => console.warn("Kunne ikke vise svaret", err));
   }
 }, 1000);
 
@@ -747,11 +749,12 @@ async function finishSted() {
     "sted/results": results,
     "sted/reveal": { name: placeSecret.name, note: placeSecret.note || "", lat: placeSecret.lat, lng: placeSecret.lng },
   };
-  if (!st.practice) changes[`news/${st.key}`] = { at: serverTimestamp(), lines: stedNews(placeSecret.name, ranked, Object.keys(players())) };
+  if (!st.practice) Object.assign(changes, newsItem(st.key, stedNews(placeSecret.name, ranked, Object.keys(players()))));
   for (const [team, points] of Object.entries(perTeam)) changes[`scores/${team}`] = increment(points);
   try {
     await update(ref(db, `games/${gameCode}`), changes);
-  } catch {
+  } catch (err) {
+    console.warn("Kunne ikke vise destinationen", err);
     finishing = null;
   }
 }
@@ -908,11 +911,12 @@ setInterval(async () => {
     "forbind/results": results,
     "forbind/reveal": { pairs: boardSecret.answer, captions: boardSecret.captions || null },
   };
-  if (!fb.practice) changes[`news/${fb.key}`] = { at: serverTimestamp(), lines: forbindNews(fb.title || "brættet", results) };
+  if (!fb.practice) Object.assign(changes, newsItem(fb.key, forbindNews(fb.title || "brættet", results)));
   for (const [team, points] of Object.entries(perTeam)) changes[`scores/${team}`] = increment(points);
   try {
     await update(ref(db, `games/${gameCode}`), changes);
-  } catch {
+  } catch (err) {
+    console.warn("Kunne ikke vise svaret på brættet", err);
     revealingBoard = null;
   }
 }, 1000);
