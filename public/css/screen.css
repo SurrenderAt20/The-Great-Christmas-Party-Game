@@ -671,6 +671,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .scores { display: grid; grid-template-rows: auto minmax(0, 1fr) 8vh; row-gap: 3vh; }
 .scores-title { font-family: var(--display); font-weight: 900; font-size: 12.4vh; line-height: .84; text-transform: uppercase; }
+.scores-title small { margin-left: 1.6vw; font-size: 6vh; opacity: .8; }
 /* Every team on a place card; the better the place, the taller the card. */
 .podium { display: grid; align-items: end; column-gap: 2.2vw; min-height: 0; padding-bottom: 3vh; }
 .standing {

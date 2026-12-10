@@ -280,7 +280,9 @@ function gameText(me, s) {
         ? `Spillet er sat på pause. ${we} har ${points} point.`
         : s.showRules || DREJEBOG[s.step]?.type === "rules"
           ? "Reglerne står på storskærmen."
-          : DREJEBOG[s.step]?.type === "finale" && !s.showScores
+          : s.showScores || DREJEBOG[s.step]?.type === "standings"
+            ? "Stillingen står på storskærmen."
+          : DREJEBOG[s.step]?.type === "finale"
             ? finaleLine(team)
             : "Spillet er i gang. Kig på storskærmen."
     }</p>`;

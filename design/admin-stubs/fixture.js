@@ -5,7 +5,7 @@ const players = { niklas: { at: 1 }, kasper: { at: 1 }, joni: { at: 1 }, teis: {
 const solo = s === "solo";
 const teams = solo ? {} : { t1: { name: "Nisserne", icon: "", max: 2 }, t2: { name: "Rensdyrene", icon: "", max: 3 } };
 const teamOf = solo ? { teis: "t9" } : { kasper: "t1", niklas: "t2" };
-const step = { solo: 0, lobby: 0, title: 1, rules: 2, kendis: 3, sted: 6, forbind: 9 }[s] ?? 0;
+const step = { solo: 0, lobby: 0, title: 1, rules: 2, kendis: 3, standings: 4, sted: 7, forbind: 11 }[s] ?? 0;
 const game = {
   meta: { host: "x", createdAt: now - 60000 }, screen: true, players, teams, teamOf,
   presence: { niklas: true, kasper: true },

@@ -31,6 +31,7 @@ const teamsEl = document.getElementById("teams");
 const stage = document.getElementById("stage");
 const scoresEl = document.getElementById("scores");
 const scoreboard = document.getElementById("scoreboard");
+const scoresTitle = document.getElementById("scores-title");
 const tickerEl = document.getElementById("ticker");
 const tickerTrack = document.getElementById("ticker-track");
 const codeEl = document.getElementById("game-code");
@@ -196,7 +197,7 @@ const players = () => game.players || {};
 
 function render() {
   const s = { ...LOBBY_STATE, ...(game.state || {}) };
-  const view = s.phase === "lobby" ? "lobby" : s.showScores ? "scores" : "step";
+  const view = s.phase === "lobby" ? "lobby" : s.showScores || currentStep(s).type === "standings" ? "scores" : "step";
   screenEl.dataset.view = view;
   lineup.hidden = view !== "lobby";
   stage.hidden = view !== "step";
@@ -224,7 +225,7 @@ function render() {
   else if (view === "step" && currentStep(s).type === "forbind") renderForbind(currentStep(s));
   else if (view === "step" && currentStep(s).type === "finale") renderFinale();
   else if (view === "step") renderStep(s);
-  if (view === "scores") renderScores();
+  if (view === "scores") renderScores(s.showScores ? null : currentStep(s));
 }
 
 // Lobby: the teams people can join, with who is on them so far.
@@ -308,7 +309,10 @@ function standings() {
   return list;
 }
 
-function renderScores() {
+// The standings. Between two chapters the run sheet shows them too, with the chapter in the title.
+function renderScores(step) {
+  const after = /^Stillingen (efter .+)$/.exec(step?.title || "");
+  scoresTitle.innerHTML = after ? `Stillingen <small>${escape(after[1])}</small>` : "Stillingen";
   const list = standings();
   const n = list.length;
   // The winners get a slightly wider card. With many teams the place goes above the name.

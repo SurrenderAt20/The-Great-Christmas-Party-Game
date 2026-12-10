@@ -6,6 +6,7 @@
 //   kendis  "Kender du typen" (see kendis.js), with every kendis from content/kendisser in order
 //   sted    "Hvor i verden?" (see sted.js), one round per place in content/steder
 //   forbind "Hvad hører sammen?" (see forbind.js), one round per board in content/forbind
+//   standings  the standings between two chapters (the same board as the admin's "Vis stillingen")
 //   finale  the winners on a podium, and everyone's points on a list
 export const DREJEBOG = [
   {
@@ -30,6 +31,10 @@ export const DREJEBOG = [
     chapter: "Kapitel 1",
   },
   {
+    type: "standings",
+    title: "Stillingen efter kapitel 1",
+  },
+  {
     type: "title",
     title: "Kapitel 2",
     text: "Hvor i verden? Sæt en nål, hvor billedet er taget.",
@@ -44,6 +49,10 @@ export const DREJEBOG = [
     type: "sted",
     title: "Hvor i verden?",
     chapter: "Kapitel 2",
+  },
+  {
+    type: "standings",
+    title: "Stillingen efter kapitel 2",
   },
   {
     type: "title",
