@@ -25,19 +25,28 @@ export function teamList(teams = {}, teamOf = {}, players = {}) {
   }));
 }
 
+// Mostly the game is played without teams: everyone is their own team. Each character always gets
+// the same team id then, so points stay with the right person if someone leaves and comes back.
+export const soloTeamId = (id) => TEAM_IDS[CHARACTERS.findIndex((c) => c.id === id)] || null;
+
 // The teams that play: created teams with someone on them. Without any, one team per player.
 export function playingTeams(teams = {}, teamOf = {}, players = {}) {
   const list = teamList(teams, teamOf, players).filter((t) => t.members.length);
   if (list.length) return list;
-  return CHARACTERS.filter((c) => players[c.id]).map((c, i) => ({
-    id: TEAM_IDS[i],
+  return CHARACTERS.filter((c) => players[c.id]).map((c) => ({
+    id: soloTeamId(c.id),
     name: c.name,
     icon: "",
     max: 1,
-    color: teamColor(TEAM_IDS[i]),
+    color: teamColor(soloTeamId(c.id)),
     members: [c.id],
     solo: true,
   }));
+}
+
+// The team a player's points go to, or null if they are not on one.
+export function teamIdOf(id, teams, teamOf, players) {
+  return playingTeams(teams, teamOf, players).find((t) => t.members.includes(id))?.id || null;
 }
 
 export const nameOf = (id) => [...CHARACTERS, HOST].find((c) => c.id === id)?.name || id;

@@ -2,7 +2,7 @@
 import { db, signIn, describeError } from "./firebase.js?v=2";
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
-import { teamList, playingTeams, namesList, nameOf } from "./teams.js?v=2";
+import { teamList, playingTeams, soloTeamId, namesList, nameOf } from "./teams.js?v=2";
 import { GUESSES, pointsFor, progress } from "./kendis.js?v=2";
 import { formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
@@ -131,6 +131,7 @@ function render() {
   const me = mine();
   trackPresence(me);
   const s = gameState();
+  joinSoloTeam(me, s);
   const step = DREJEBOG[s.step] || DREJEBOG[0];
   if (me && s.phase === "playing" && step.type === "kendis" && game.kendis) return renderKendis(me, step);
   if (me && s.phase === "playing" && step.type === "sted" && game.sted) return renderSted(me, step);
@@ -139,6 +140,19 @@ function render() {
   app.dataset.key = "";
   if (me) renderChosen(me);
   else renderPicker();
+}
+
+// Alle mod alle: someone who joins after the start (or picks their character again) has no team yet.
+// The admin made one for every character, so the phone puts its player on their own.
+let soloJoining = null;
+function joinSoloTeam(me, s) {
+  if (!me || s.phase !== "playing" || !s.solo || game.teamOf?.[me.id] || soloJoining === me.id) return;
+  const team = soloTeamId(me.id);
+  if (!team || !game.teams?.[team]) return;
+  soloJoining = me.id;
+  set(ref(db, `games/${code}/teamOf/${me.id}`), team)
+    .catch(() => {})
+    .finally(() => (soloJoining = null));
 }
 
 // Tell the admin this phone is connected. Firebase removes the mark by itself when the phone
@@ -252,10 +266,9 @@ function gameText(me, s) {
   const team = playingTeams(game.teams, game.teamOf, players()).find((t) => t.members.includes(me.id));
   const points = formatPoints((team && game.scores?.[team.id]) || 0);
   const mates = team ? team.members.filter((id) => id !== me.id) : [];
-  const teamLine = team
-    ? `<p class="team-line" style="--team:${team.color}">${
-        mates.length ? `${escape(team.name)} med ${namesList(mates)}` : "Du spiller alene"
-      }</p>`
+  // Alle mod alle is the normal game, so only a real team gets a line.
+  const teamLine = mates.length
+    ? `<p class="team-line" style="--team:${team.color}">${escape(team.name)} med ${namesList(mates)}</p>`
     : "";
   const we = mates.length ? "I" : "Du";
   return `
@@ -285,7 +298,7 @@ function renderKendis(me, step) {
         <h1>${escape(step.title)}</h1>
       </header>
       ${
-        team
+        team && team.members.length > 1 // alone, the "team" is just your own name
           ? `<p class="team-line" style="--team:${team.color}">${escape(team.name)}</p>`
           : ""
       }

@@ -10,7 +10,7 @@ import {
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE, sections } from "./drejebog.js?v=2";
 import { loadSounds, labelFor, MUSIC_GROUP } from "./sounds.js?v=2";
-import { teamColor, teamList, playingTeams, nextFreeTeamId, nameOf, formatLabel, TEAM_IDS } from "./teams.js?v=2";
+import { teamColor, teamList, playingTeams, teamIdOf, soloTeamId, nextFreeTeamId, nameOf, formatLabel, TEAM_IDS } from "./teams.js?v=2";
 import { GUESSES, COUNTDOWN, pointsFor, progress } from "./kendis.js?v=2";
 import { SECONDS, formatKm, secondsLeft } from "./sted.js?v=2";
 import { COUNTDOWN as FB_COUNTDOWN, randomId, shuffle, formatPoints } from "./forbind.js?v=2";
@@ -613,7 +613,7 @@ async function startSted(index) {
     const undo = { [`pins/${st.key}`]: null };
     const perTeam = {};
     for (const [id, r] of Object.entries(st.results || {})) {
-      const team = game.teamOf?.[id];
+      const team = teamIdOf(id, game.teams, game.teamOf, game.players);
       if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
     }
     for (const [team, points] of Object.entries(perTeam)) undo[`scores/${team}`] = increment(-points);
@@ -710,7 +710,7 @@ async function startForbind(index) {
     const undo = { [`links/${fb.key}`]: null };
     const perTeam = {};
     for (const [id, r] of Object.entries(fb.results || {})) {
-      const team = game.teamOf?.[id];
+      const team = teamIdOf(id, game.teams, game.teamOf, game.players);
       if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
     }
     for (const [team, points] of Object.entries(perTeam)) undo[`scores/${team}`] = increment(-points);
@@ -994,18 +994,19 @@ async function act(action, { id, path, n, delta, step }) {
     case "reload":
       return location.reload();
     case "start": {
-      // No teams with players: everyone plays for themselves, one team each.
-      if (!teams().some((t) => t.members.length)) {
-        const changes = { teams: null, teamOf: null };
-        joinedPlayers().forEach((c, i) => {
-          changes[`teams/${TEAM_IDS[i]}`] = { name: c.name, icon: "", max: 1 };
-          changes[`teamOf/${c.id}`] = TEAM_IDS[i];
-        });
-        delete changes.teams;
-        delete changes.teamOf;
+      // No teams with players: everyone plays for themselves. Every character gets a team of their own
+      // with a fixed id, also those who are not here yet, so someone who joins late or picks their
+      // character again keeps their points. Their phone puts them on it (see join.js).
+      const solo = !teams().some((t) => t.members.length);
+      if (solo) {
+        const changes = {};
+        TEAM_IDS.forEach((id) => (changes[`teams/${id}`] = null));
+        Object.keys(game.teamOf || {}).forEach((id) => (changes[`teamOf/${id}`] = null));
+        CHARACTERS.forEach((c) => (changes[`teams/${soloTeamId(c.id)}`] = { name: c.name, icon: "", max: 1 }));
+        joinedPlayers().forEach((c) => (changes[`teamOf/${c.id}`] = soloTeamId(c.id)));
         await update(ref(db, `games/${code}`), changes);
       }
-      return set(stateRef, { ...LOBBY_STATE, phase: "playing" });
+      return set(stateRef, { ...LOBBY_STATE, phase: "playing", ...(solo ? { solo: true } : {}) });
     }
     case "next":
     case "back":
@@ -1039,8 +1040,13 @@ async function act(action, { id, path, n, delta, step }) {
     case "scores":
       return update(stateRef, { showScores: !s.showScores });
     case "lobby":
-      if (!confirm("Gå tilbage til lobbyen? Holdene og pointene bliver ikke slettet.")) return;
-      return set(stateRef, LOBBY_STATE);
+      if (!s.solo) {
+        if (!confirm("Gå tilbage til lobbyen? Holdene og pointene bliver ikke slettet.")) return;
+        return set(stateRef, LOBBY_STATE);
+      }
+      // Alle mod alle: the one-person teams go, the points stay (they come back with the same ids).
+      if (!confirm("Gå tilbage til lobbyen? Pointene bliver ikke slettet.")) return;
+      return update(ref(db, `games/${code}`), { state: LOBBY_STATE, teams: null, teamOf: null });
     case "new-game":
       if (!confirm("Start et nyt spil med de samme spillere? Holdene og pointene nulstilles.")) return;
       await remove(ref(db, `secrets/${code}`));

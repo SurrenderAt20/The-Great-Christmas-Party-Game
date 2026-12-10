@@ -36,6 +36,9 @@
           "showScores": {
             ".validate": "newData.isBoolean()"
           },
+          "solo": {
+            ".validate": "newData.isBoolean()"
+          },
           "$other": {
             ".validate": false
           }
@@ -61,7 +64,7 @@
         "teamOf": {
           ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
           "$character": {
-            ".write": "auth != null && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && root.child('games').child($code).child('state/phase').val() !== 'playing'",
+            ".write": "auth != null && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && (root.child('games').child($code).child('state/phase').val() !== 'playing' || (root.child('games').child($code).child('state/solo').val() === true && !data.exists() && (($character === 'niklas' && newData.val() === 't1') || ($character === 'kasper' && newData.val() === 't2') || ($character === 'ludvig' && newData.val() === 't3') || ($character === 'joni' && newData.val() === 't4') || ($character === 'teis' && newData.val() === 't5'))))",
             ".validate": "$character.matches(/^(niklas|kasper|ludvig|joni|teis)$/) && newData.isString() && newData.parent().parent().child('teams').child(newData.val()).exists()"
           }
         },

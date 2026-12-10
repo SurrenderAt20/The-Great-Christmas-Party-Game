@@ -3,7 +3,7 @@ import { db, signIn, describeError } from "./firebase.js?v=2";
 import { CHARACTERS, HOST, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
 import { loadSounds, soundUrl } from "./sounds.js?v=2";
-import { teamList, playingTeams, formatLabel } from "./teams.js?v=2";
+import { teamList, playingTeams, teamIdOf, formatLabel } from "./teams.js?v=2";
 import { GUESSES, COUNTDOWN, isRight, pointsFor, progress } from "./kendis.js?v=2";
 import { GRACE_MS, rankPins, formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
@@ -43,9 +43,7 @@ let uid = null;
 let listeners = [];
 let game = {};
 let claimed = new Set();
-let firstRightFor = null; // the kendis round whose first right answer has had its shot
 const SHOT_JOIN = "skud/pistolskud.mp3";
-const SHOT_FIRST_RIGHT = "skud/shotgun.mp3";
 let sounds = {};
 let gameCode = null;
 let secret = null; // the current kendis answer and picture; only the big screen and the admin can read it
@@ -146,14 +144,6 @@ function showGame(code) {
           [game.kendis, game.sted, game.forbind].filter((x) => x?.status === "revealed").map((x) => x.key).join("|") || null;
         if (revealed && revealed !== lastReveal && !first) playSound("effekter/magi.mp3");
         lastReveal = revealed;
-        // The first team to get the kendis right in a round: a shotgun blast (also when the admin approves a guess).
-        const k = game.kendis;
-        const anyRight =
-          k && Object.values(game.verdicts?.[k.key] || {}).some((list) => Object.values(list || {}).some((v) => v?.ok));
-        if (anyRight && firstRightFor !== k.key) {
-          if (!first) playSound(SHOT_FIRST_RIGHT);
-          firstRightFor = k.key;
-        }
         first = false;
         judge();
         boardsDone();
@@ -693,7 +683,7 @@ async function finishSted() {
   const perTeam = {};
   for (const r of ranked) {
     results[r.id] = { km: r.km, rank: r.rank, points: r.points };
-    const team = game.teamOf?.[r.id];
+    const team = teamIdOf(r.id, game.teams, game.teamOf, players());
     if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
   }
   const changes = {
@@ -840,7 +830,7 @@ setInterval(async () => {
   for (const [id, sent] of Object.entries(game.links?.[fb.key] || {})) {
     const r = score(sent.pairs, boardSecret.answer);
     results[id] = r;
-    const team = game.teamOf?.[id];
+    const team = teamIdOf(id, game.teams, game.teamOf, players());
     if (team && r.points) perTeam[team] = (perTeam[team] || 0) + r.points;
   }
   const changes = {
