@@ -631,7 +631,12 @@ function renderForbind(me, step) {
       </header>
       <div class="k-status" id="f-status" aria-live="polite"></div>
       ${boardHtml(fb, "button")}
-      <button class="primary big" id="f-check" type="button"></button>`;
+      <button class="primary big" id="f-check" type="button"></button>
+      <div class="fb-lightbox" id="f-lightbox" hidden>
+        <img alt="">
+        <p>Tryk for at lukke</p>
+      </div>`;
+    addZoomButtons();
     wireBoard();
     app.querySelector("#f-check").addEventListener("click", () => submitLinks(me));
   }
@@ -709,6 +714,34 @@ function drawPhoneStrings() {
     el.disabled = !canLink();
   });
   drawStrings(board, strings, fbState.drag?.moved ? fbState.drag : null);
+}
+
+// Photos are small on a phone: a magnifier in the corner shows one in full width. It sits next to
+// the box, not in it, so tapping it never starts a string, and it still works after Tjek.
+const MAGNIFIER =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/></svg>';
+
+function addZoomButtons() {
+  app.querySelectorAll(".fb-left .fb-box.photo").forEach((box, i) => {
+    box.insertAdjacentHTML("beforeend", `<span class="fb-no" aria-hidden="true">${i + 1}</span>`);
+  });
+  app.querySelectorAll(".fb-box.photo").forEach((box) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "fb-zoom";
+    button.setAttribute("aria-label", "Vis billedet større");
+    button.dataset.src = box.querySelector("img").getAttribute("src");
+    button.innerHTML = MAGNIFIER;
+    box.after(button);
+  });
+  const lightbox = app.querySelector("#f-lightbox");
+  app.querySelector(".fb-board").addEventListener("click", (e) => {
+    const zoom = e.target.closest(".fb-zoom");
+    if (!zoom) return;
+    lightbox.querySelector("img").src = zoom.dataset.src;
+    lightbox.hidden = false;
+  });
+  lightbox.addEventListener("click", () => (lightbox.hidden = true));
 }
 
 function wireBoard() {

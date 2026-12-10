@@ -43,10 +43,34 @@ const escape = (s) =>
   String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 
 // The board: left column, room for the strings, right column. `tag` is "button" on the phone.
+// A picture with no text that is not a drawing (.svg, like the flags) is a photo: it fills the box.
+export const isPhoto = (item) => Boolean(item.image && !item.text && !/\.svg$/i.test(item.image));
+
+// A board whose left column is all photos. The big screen shows those as a large gallery instead
+// of a board: the strings are only drawn on the phones, and the answer comes as a label on each photo.
+export const isPhotoBoard = (fb) => Boolean(fb.left?.length) && fb.left.every(isPhoto);
+
+// The gallery: the photos in the same order as on the phones, numbered so they can be found there.
+export function galleryHtml(fb) {
+  return `
+    <div class="fb-gallery" style="--n:${fb.left.length}">
+      ${fb.left
+        .map(
+          (item, i) => `
+        <figure class="fb-shot paper" data-id="${escape(item.id)}">
+          <img src="${escape(item.image)}" alt="">
+          <span class="fb-no" aria-hidden="true">${i + 1}</span>
+          <figcaption hidden></figcaption>
+        </figure>`,
+        )
+        .join("")}
+    </div>`;
+}
+
 export function boardHtml(fb, tag = "div") {
   const box = (side, item, i) => `
     <li>
-      <${tag} class="fb-box${item.image ? " has-image" : ""}${item.text ? " has-text" : ""}" data-side="${side}"
+      <${tag} class="fb-box${item.image ? " has-image" : ""}${item.text ? " has-text" : ""}${isPhoto(item) ? " photo" : ""}" data-side="${side}"
         data-id="${escape(item.id)}" ${tag === "button" ? 'type="button"' : ""} style="--c:${side === "left" ? COLORS[i % COLORS.length] : "var(--frost)"}">
         ${item.image ? `<img src="${escape(item.image)}" alt="${escape(item.text || "")}" draggable="false">` : ""}
         ${item.text ? `<span class="fb-text">${escape(item.text)}</span>` : ""}

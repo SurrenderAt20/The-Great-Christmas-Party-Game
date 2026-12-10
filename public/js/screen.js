@@ -9,7 +9,7 @@ import { roundLabel } from "./runde.js?v=2";
 import { GUESSES, COUNTDOWN, isRight, pointsFor, progress } from "./kendis.js?v=2";
 import { GRACE_MS, rankPins, formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
-import { COUNTDOWN as FB_COUNTDOWN, boardHtml, drawStrings, score, formatPoints } from "./forbind.js?v=2";
+import { COUNTDOWN as FB_COUNTDOWN, boardHtml, galleryHtml, isPhotoBoard, drawStrings, score, formatPoints } from "./forbind.js?v=2";
 import {
   ref,
   get,
@@ -783,7 +783,7 @@ function renderForbind(step) {
   if (stage.dataset.key !== `forbind:${fb.key}`) {
     stage.dataset.key = `forbind:${fb.key}`;
     stage.innerHTML = `
-      <div class="sted-main fb-main">${boardHtml(fb)}</div>
+      <div class="sted-main fb-main">${isPhotoBoard(fb) ? galleryHtml(fb) : boardHtml(fb)}</div>
       <aside class="sted-side">
         <header class="kendis-head">
           <p class="kendis-kicker"></p>
@@ -792,7 +792,7 @@ function renderForbind(step) {
         <p class="sted-timer" hidden></p>
         <ol class="sted-players"></ol>
       </aside>`;
-    stage.querySelector(".fb-board").addEventListener("load", drawBoardAnswer, true);
+    stage.querySelector(".fb-board")?.addEventListener("load", drawBoardAnswer, true);
   }
   const revealed = fb.status === "revealed";
   stage.querySelector(".kendis-kicker").textContent = roundLabel(fb, "Bræt");
@@ -839,6 +839,19 @@ function renderForbind(step) {
     .join("");
   statusEl.textContent = fb.practice ? "Sådan hænger det sammen. Prøverunden giver ingen point" : "Sådan hænger det sammen";
   drawBoardAnswer();
+  labelGallery();
+}
+
+// The answer on a photo board: each photo gets the name it belongs with.
+function labelGallery() {
+  const fb = game.forbind;
+  if (fb?.status !== "revealed" || !fb.reveal?.pairs) return;
+  stage.querySelectorAll(".fb-shot").forEach((shot) => {
+    const caption = shot.querySelector("figcaption");
+    const right = (fb.right || []).find((r) => r.id === fb.reveal.pairs[shot.dataset.id]);
+    caption.textContent = right?.text || "";
+    caption.hidden = !right;
+  });
 }
 
 function drawBoardAnswer() {

@@ -567,6 +567,77 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .fb-box img { display: block; max-width: 100%; max-height: 7vh; object-fit: contain; }
 .fb-box.has-image.has-text img { max-height: 5vh; }
+/* Photos (screenshots, places) fill the box, so they can be recognised from across the room. */
+/* As tall as the row allows, in a photo's shape, close to the strings. */
+.fb-box.photo { padding: 0; height: 100%; width: auto; max-width: 100%; aspect-ratio: 16 / 10; justify-self: end; }
+.fb-right .fb-box.photo { justify-self: start; }
+/* A board of photos on the big screen: a gallery, numbered in the order the phones show them. */
+.fb-gallery {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 3.4vh 2vw;
+  height: 100%;
+  padding: 1vh 0 3vh;
+}
+.fb-gallery[style*="--n:4"], .fb-gallery[style*="--n:2"] { --cols: 2; }
+.fb-shot { position: relative; min-height: 0; margin: 0; padding: 1vh; }
+.fb-shot:nth-child(odd) { transform: rotate(-.8deg); }
+.fb-shot:nth-child(even) { transform: rotate(.7deg); }
+.fb-shot img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: .3vh; }
+.fb-no {
+  position: absolute;
+  top: -1.6vh;
+  left: -1.2vh;
+  display: grid;
+  place-items: center;
+  width: 6vh;
+  height: 6vh;
+  border-radius: 50%;
+  background: var(--blaek);
+  color: var(--papir);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 3.6vh;
+  box-shadow: var(--paper-shadow);
+}
+.fb-shot figcaption {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  bottom: -2.4vh;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 1vh 1.2vw .7vh;
+  background: var(--papir);
+  color: var(--julerod);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 3.4vh;
+  line-height: .95;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: var(--paper-shadow);
+  animation: label-in .6s cubic-bezier(.2, .9, .3, 1.3) backwards;
+}
+.fb-shot:nth-child(2) figcaption { animation-delay: .15s; }
+.fb-shot:nth-child(3) figcaption { animation-delay: .3s; }
+.fb-shot:nth-child(4) figcaption { animation-delay: .45s; }
+.fb-shot:nth-child(5) figcaption { animation-delay: .6s; }
+.fb-shot:nth-child(6) figcaption { animation-delay: .75s; }
+
+/* A board of photos takes the full height, with less air between the rows, so they are bigger. */
+.fb-main .fb-board:has(.fb-box.photo) { height: 100%; max-height: none; }
+.fb-board:has(.fb-box.photo) .fb-col { gap: .9vh; }
+.fb-box.photo img {
+  position: absolute;
+  inset: .6vh;
+  width: calc(100% - 1.2vh);
+  height: calc(100% - 1.2vh);
+  max-height: none;
+  object-fit: cover;
+  border-radius: .3vh;
+}
 .fb-text { overflow-wrap: anywhere; }
 .fb-box::after {
   content: "";
