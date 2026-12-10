@@ -4,6 +4,7 @@ import { CHARACTERS, HOST, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
 import { loadSounds, soundUrl } from "./sounds.js?v=2";
 import { teamList, playingTeams, teamIdOf, formatLabel } from "./teams.js?v=2";
+import { rulesForStep } from "./regler.js?v=2";
 import { GUESSES, COUNTDOWN, isRight, pointsFor, progress } from "./kendis.js?v=2";
 import { GRACE_MS, rankPins, formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
@@ -207,7 +208,8 @@ function render() {
   } else {
     statusEl.textContent = `Del ${s.step + 1} af ${DREJEBOG.length}`;
   }
-  if (view === "step" && currentStep(s).type === "kendis") renderKendis(currentStep(s));
+  if (view === "step" && (s.showRules || currentStep(s).type === "rules")) renderRules(s);
+  else if (view === "step" && currentStep(s).type === "kendis") renderKendis(currentStep(s));
   else if (view === "step" && currentStep(s).type === "sted") renderSted(currentStep(s));
   else if (view === "step" && currentStep(s).type === "forbind") renderForbind(currentStep(s));
   else if (view === "step") renderStep(s);
@@ -251,6 +253,37 @@ function renderStep(s) {
     ${chapter ? `<h2 class="chapter-title"><span>Kapitel</span> <b>${chapter[1]}</b></h2>` : `<h2 class="stage-title">${step.title}</h2>`}
     ${step.text ? `<p class="stage-text">${step.text}</p>` : ""}
     ${step.answer && s.reveal ? `<p class="stage-answer paper">${step.answer}</p>` : ""}`;
+}
+
+// The chapter's rules on one sheet: how a round goes on the left, what it pays on the right.
+function renderRules(s) {
+  const rules = rulesForStep(s.step);
+  statusEl.textContent = rules ? `Reglerne for ${rules.chapter.toLowerCase()}` : "Reglerne";
+  const key = `rules:${rules?.chapter || ""}`;
+  if (stage.dataset.key === key) return;
+  stage.dataset.key = key;
+  if (!rules) {
+    stage.className = "stage title-stage";
+    stage.innerHTML = '<h2 class="stage-title">Reglerne</h2>';
+    return;
+  }
+  stage.className = "stage rules-stage";
+  stage.innerHTML = `
+    <article class="rules-sheet paper">
+      <header class="rules-head">
+        <p class="rules-kicker">Reglerne for ${rules.chapter.toLowerCase()}</p>
+        <h2 class="rules-title">${rules.title}</h2>
+      </header>
+      <ol class="rules-steps">
+        ${rules.steps.map((text, i) => `<li><span class="clue-no" aria-hidden="true">${i + 1}</span><p>${text}</p></li>`).join("")}
+      </ol>
+      <section class="rules-points" aria-label="${rules.pointsTitle}">
+        <h3>${rules.pointsTitle}</h3>
+        <dl>
+          ${rules.points.map(([label, points]) => `<div><dt>${label}</dt><dd>${formatPoints(points)}</dd></div>`).join("")}
+        </dl>
+      </section>
+    </article>`;
 }
 
 function renderScores() {
@@ -416,7 +449,7 @@ function renderKendis(step) {
         return `<svg class="${cls}"><use href="#hjerte"/></svg>`;
       }).join("");
       const note = p.right
-        ? `<span class="team-note right">+${p.right.verdict.points}</span>`
+        ? `<span class="team-note right">+${formatPoints(p.right.verdict.points)}</span>`
         : p.done
           ? '<span class="team-note">Ingen gæt tilbage</span>'
           : `<span class="guesses" aria-label="${p.left} gæt tilbage">${hearts}</span>`;
@@ -437,7 +470,7 @@ function renderKendis(step) {
   const worth = stage.querySelector(".worth");
   const counting = k.status === "countdown";
   worth.hidden = revealed;
-  const value = String(counting ? k.countdown : pointsFor(k.clue));
+  const value = counting ? String(k.countdown) : formatPoints(pointsFor(k.clue));
   if (worth.firstElementChild.textContent !== value) {
     worth.firstElementChild.textContent = value;
     worth.classList.remove("tick");
@@ -453,7 +486,7 @@ function renderKendis(step) {
     ? `Det var ${k.reveal?.name || ""}`
     : counting
       ? `Svaret kommer om ${k.countdown}`
-      : `Et rigtigt svar nu giver ${pointsFor(k.clue)} point`;
+      : `Et rigtigt svar nu giver ${formatPoints(pointsFor(k.clue))} point`;
 }
 
 // Long clues: shrink the text a step at a time until all of them fit.
@@ -562,6 +595,7 @@ function renderSted(step) {
       <div class="sted-main paper">
         <img class="sted-photo" alt="">
         <div class="sted-map" hidden></div>
+        <p class="sted-answer paper" hidden></p>
       </div>
       <aside class="sted-side">
         <header class="kendis-head">
@@ -570,7 +604,6 @@ function renderSted(step) {
         </header>
         <p class="sted-timer" aria-live="off"></p>
         <div class="sted-reveal" hidden>
-          <p class="sted-answer paper"></p>
           <p class="sted-note"></p>
         </div>
         <ol class="sted-players"></ol>
@@ -584,7 +617,9 @@ function renderSted(step) {
   stage.querySelector(".sted-map").hidden = !revealed;
   stage.querySelector(".kendis-kicker").textContent = `Destination ${st.index + 1} af ${st.total}`;
 
-  stage.querySelector(".sted-reveal").hidden = !revealed;
+  stage.querySelector(".sted-reveal").hidden = !revealed || !st.reveal?.note;
+  // The name goes on top of the map, not on the answer pin, so it never covers anyone's pin.
+  stage.querySelector(".sted-answer").hidden = !revealed;
   if (revealed) {
     stage.querySelector(".sted-answer").textContent = st.reveal?.name || "";
     const note = stage.querySelector(".sted-note");
@@ -654,8 +689,15 @@ async function showPlaceMap(st, pins, color) {
         new maplibregl.Marker({ element: pinElement({ image: imageFor(id), color: color(id) }) }).setLngLat(at).addTo(map);
       }
       drawLines(map, "guess-lines", lines);
-      new maplibregl.Marker({ element: pinElement({ answer: true, label: st.reveal.name }) }).setLngLat(truth).addTo(map);
-      map.fitBounds(bounds, { padding: 90, maxZoom: 5, duration: 0 });
+      new maplibregl.Marker({ element: pinElement({ answer: true }) }).setLngLat(truth).addTo(map);
+      // Keep every pin below the name at the top. Pins close together: zoom in as far as a city.
+      const label = stage.querySelector(".sted-answer");
+      const top = label ? label.getBoundingClientRect().bottom - el.getBoundingClientRect().top + 70 : 90;
+      map.fitBounds(bounds, {
+        padding: { top: Math.max(90, top), bottom: 90, left: 90, right: 90 },
+        maxZoom: Object.keys(pins).length ? 11 : 5,
+        duration: 0,
+      });
     });
   } catch (err) {
     el.innerHTML = `<p class="stage-text">${escape(err.message)}</p>`;

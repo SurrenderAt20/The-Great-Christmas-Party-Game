@@ -2,6 +2,7 @@
 // Answers never live here (the repo is public): the kendis round reads its people from Firebase.
 //
 //   title   a big heading with a line of text
+//   rules   the rules board of the chapter (see regler.js)
 //   kendis  "Kender du typen" (see kendis.js), with every kendis from content/kendisser in order
 //   sted    "Hvor i verden?" (see sted.js), one round per place in content/steder
 //   forbind "Hvad hører sammen?" (see forbind.js), one round per board in content/forbind
@@ -18,6 +19,11 @@ export const DREJEBOG = [
     chapter: "Kapitel 1",
   },
   {
+    type: "rules",
+    title: "Reglerne",
+    chapter: "Kapitel 1",
+  },
+  {
     type: "kendis",
     title: "Kender du typen",
     chapter: "Kapitel 1",
@@ -29,6 +35,11 @@ export const DREJEBOG = [
     chapter: "Kapitel 2",
   },
   {
+    type: "rules",
+    title: "Reglerne",
+    chapter: "Kapitel 2",
+  },
+  {
     type: "sted",
     title: "Hvor i verden?",
     chapter: "Kapitel 2",
@@ -37,6 +48,11 @@ export const DREJEBOG = [
     type: "title",
     title: "Kapitel 3",
     text: "Hvad hører sammen? Træk en snor fra hver kasse til den, der hører til.",
+    chapter: "Kapitel 3",
+  },
+  {
+    type: "rules",
+    title: "Reglerne",
     chapter: "Kapitel 3",
   },
   {
@@ -59,7 +75,7 @@ export function sections() {
     const prev = list[list.length - 1];
     if (step.chapter && prev?.chapter === step.chapter) {
       prev.end = i;
-      if (step.type !== "title") prev.rounds.push(step.title);
+      if (step.type !== "title" && step.type !== "rules") prev.rounds.push(step.title);
       return;
     }
     list.push({ chapter: step.chapter || null, title: step.title, start: i, end: i, rounds: step.type !== "title" ? [step.title] : [] });
@@ -68,4 +84,4 @@ export function sections() {
 }
 
 // The state every page reads. A game without a state node is still in the lobby.
-export const LOBBY_STATE = { phase: "lobby", step: 0, paused: false, reveal: false, showScores: false };
+export const LOBBY_STATE = { phase: "lobby", step: 0, paused: false, reveal: false, showScores: false, showRules: false };

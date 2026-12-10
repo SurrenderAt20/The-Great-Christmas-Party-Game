@@ -241,6 +241,7 @@ button:disabled { cursor: default; }
 .phone-clue { display: grid; grid-template-columns: 30px 1fr; column-gap: var(--s3); align-items: baseline; }
 .clue-no { font-family: var(--display); font-weight: 900; font-size: 40px; line-height: .8; color: var(--julerod); }
 .phone-clue.latest p { font-weight: 700; }
+.phone-clue.no-clue { display: block; }
 .k-status { display: grid; justify-items: start; gap: var(--s3); }
 .k-status:empty { display: none; }
 /* When the answer is shown, it goes above the clues so nobody has to scroll for it. */

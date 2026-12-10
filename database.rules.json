@@ -39,6 +39,9 @@
           "solo": {
             ".validate": "newData.isBoolean()"
           },
+          "showRules": {
+            ".validate": "newData.isBoolean()"
+          },
           "$other": {
             ".validate": false
           }
@@ -114,7 +117,7 @@
             ".validate": "newData.val() === 'open' || newData.val() === 'countdown' || newData.val() === 'revealed'"
           },
           "clue": {
-            ".validate": "newData.isNumber() && newData.val() >= 1"
+            ".validate": "newData.isNumber() && newData.val() >= 0"
           },
           "countdown": {
             ".validate": "newData.isNumber() && newData.val() >= 0"

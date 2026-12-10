@@ -9,9 +9,10 @@ import {
 } from "./firebase.js?v=2";
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE, sections } from "./drejebog.js?v=2";
+import { rulesForStep } from "./regler.js?v=2";
 import { loadSounds, labelFor, MUSIC_GROUP } from "./sounds.js?v=2";
 import { teamColor, teamList, playingTeams, teamIdOf, soloTeamId, nextFreeTeamId, nameOf, formatLabel, TEAM_IDS } from "./teams.js?v=2";
-import { GUESSES, COUNTDOWN, pointsFor, progress } from "./kendis.js?v=2";
+import { GUESSES, COUNTDOWN, pointsFor, clueLabel, progress } from "./kendis.js?v=2";
 import { SECONDS, formatKm, secondsLeft } from "./sted.js?v=2";
 import { COUNTDOWN as FB_COUNTDOWN, randomId, shuffle, formatPoints } from "./forbind.js?v=2";
 import {
@@ -319,6 +320,12 @@ function renderControls() {
       <button class="toggle ${s.showScores ? "on" : ""}" data-action="scores" aria-pressed="${s.showScores}">
         ${s.showScores ? "Skjul stillingen" : "Vis stillingen"}</button>
       ${
+        rulesForStep(s.step) && step.type !== "rules"
+          ? `<button class="toggle wide ${s.showRules ? "on" : ""}" data-action="rules" aria-pressed="${s.showRules}">
+               ${s.showRules ? "Skjul reglerne" : "Vis reglerne"}</button>`
+          : ""
+      }
+      ${
         step.answer
           ? `<button class="toggle wide ${s.reveal ? "on" : ""}" data-action="reveal" aria-pressed="${s.reveal}">
                ${s.reveal ? "Skjul svaret" : "Vis svaret"}</button>`
@@ -440,7 +447,7 @@ function kendisControls() {
     const p = progress(t.id, k, game.guesses, game.verdicts);
     const rows = p.list
       .map((g) => {
-        const verdict = g.verdict ? (g.verdict.ok ? `Rigtigt, ${g.verdict.points} point` : "Forkert") : "Tjekker";
+        const verdict = g.verdict ? (g.verdict.ok ? `Rigtigt, ${formatPoints(g.verdict.points)} point` : "Forkert") : "Tjekker";
         const approve =
           g.verdict && !g.verdict.ok && !p.right
             ? `<button class="text-button" data-action="kendis-approve" data-id="${t.id}" data-n="${g.n}">Godkend</button>`
@@ -448,7 +455,7 @@ function kendisControls() {
         return `
           <li class="admin-guess ${g.verdict ? (g.verdict.ok ? "right" : "wrong") : "pending"}">
             <span class="admin-guess-text">${escape(g.text)}</span>
-            <span class="admin-guess-meta">${nameOf(g.by)}, ledetråd ${g.clue}. ${verdict}</span>
+            <span class="admin-guess-meta">${nameOf(g.by)}, ${clueLabel(g.clue)}. ${verdict}</span>
             ${approve}
           </li>`;
       })
@@ -475,7 +482,7 @@ function kendisControls() {
       <ol class="admin-clues">
         ${clues
           .map(
-            (c, i) => `<li class="${i < k.clue ? "shown" : ""}"><span class="clue-no">Ledetråd ${i + 1}, ${pointsFor(i + 1)} point</span>
+            (c, i) => `<li class="${i < k.clue ? "shown" : ""}"><span class="clue-no">Ledetråd ${i + 1}, derefter ${formatPoints(pointsFor(i + 1))} point</span>
               ${escape(c)}</li>`,
           )
           .join("")}
@@ -512,10 +519,10 @@ async function startKendis(index) {
     key,
     index,
     total: kendisser.length,
-    clue: 1,
+    clue: 0, // the blurred picture first; the admin shows the clues one at a time
     clueCount: (item.clues || []).length,
     hint: item.hint || null,
-    clues: (item.clues || []).slice(0, 1),
+    clues: [],
     status: "open",
   });
 }
@@ -1018,7 +1025,7 @@ async function act(action, { id, path, n, delta, step }) {
             ? Math.max(s.step - 1, 0)
             : Math.max(0, Math.min(Number(step) || 0, DREJEBOG.length - 1));
       if (!okToLeave(target)) return;
-      return update(stateRef, { step: target, reveal: false, showScores: false });
+      return update(stateRef, { step: target, reveal: false, showScores: false, showRules: false });
     }
     case "pause": {
       // A running "Hvor i verden?" clock stops too, and keeps the seconds that were left.
@@ -1038,7 +1045,9 @@ async function act(action, { id, path, n, delta, step }) {
     case "reveal":
       return update(stateRef, { reveal: !s.reveal });
     case "scores":
-      return update(stateRef, { showScores: !s.showScores });
+      return update(stateRef, { showScores: !s.showScores, showRules: false });
+    case "rules":
+      return update(stateRef, { showRules: !s.showRules, showScores: false });
     case "lobby":
       if (!s.solo) {
         if (!confirm("Gå tilbage til lobbyen? Holdene og pointene bliver ikke slettet.")) return;
@@ -1133,7 +1142,7 @@ async function act(action, { id, path, n, delta, step }) {
       const guess = game.guesses?.[k.key]?.[id]?.[n];
       if (!guess) return;
       const points = pointsFor(guess.clue);
-      if (!confirm(`Godkend "${guess.text}" som rigtigt? ${points} point til holdet.`)) return;
+      if (!confirm(`Godkend "${guess.text}" som rigtigt? ${formatPoints(points)} point.`)) return;
       return update(ref(db, `games/${code}`), {
         [`verdicts/${k.key}/${id}/${n}`]: { ok: true, points, as: kendisser[k.index].name, manual: true },
         [`scores/${id}`]: increment(points),

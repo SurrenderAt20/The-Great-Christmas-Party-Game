@@ -1,5 +1,5 @@
 // "Hvor i verden?": a photo of a place, 30 seconds to put a pin on the map. Every player has
-// their own pin; the closest get 3, 2 and 1 point, the rest 0. Points go to the player's team.
+// their own pin. Points go to the player's team; see rankPins for how many.
 //
 //   content/steder                      = [{ name, lat, lng, image }]          admin only
 //   secrets/<code>/sted                 = { key, name, lat, lng }              admin and the big screen only
@@ -10,8 +10,12 @@ export const SECONDS = 30;
 // Pins that arrive this long after the deadline still count (slow phones, slow wifi).
 export const GRACE_MS = 1500;
 
-const POINTS = [3, 2, 1];
-export const pointsForRank = (rank) => POINTS[rank - 1] ?? 0;
+// The most a pin can earn, by its distance: 3 point under 50 km, 2 under 300 km, else 1.
+export const LIMITS = [
+  [50, 3],
+  [300, 2],
+];
+export const maxPointsFor = (km) => LIMITS.find(([limit]) => km < limit)?.[1] ?? 1;
 
 // Distance in km along the earth's surface.
 export function km(a, b) {
@@ -22,15 +26,24 @@ export function km(a, b) {
   return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-// Closest first. Equal distances share a place (and its points).
+// Closest first. The closest pin gets what its distance is worth (3, 2 or 1). Every next place
+// gets one point less than the place before it, and never more than its own distance is worth.
+// So 250 km and 275 km give 2 and 1; 30 km, 40 km and 900 km give 3, 2 and 1.
+// Equal distances share a place and its points.
 export function rankPins(pins, answer) {
   const list = Object.entries(pins || {})
     .filter(([, p]) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))
     .map(([id, p]) => ({ id, km: Math.round(km(p, answer) * 10) / 10 }))
     .sort((a, b) => a.km - b.km);
   list.forEach((entry, i) => {
-    entry.rank = i > 0 && entry.km === list[i - 1].km ? list[i - 1].rank : i + 1;
-    entry.points = pointsForRank(entry.rank);
+    const prev = list[i - 1];
+    if (prev && entry.km === prev.km) {
+      entry.rank = prev.rank;
+      entry.points = prev.points;
+      return;
+    }
+    entry.rank = i + 1;
+    entry.points = Math.max(0, Math.min(maxPointsFor(entry.km), prev ? prev.points - 1 : 3));
   });
   return list;
 }

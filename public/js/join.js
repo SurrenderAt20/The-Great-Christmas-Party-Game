@@ -3,7 +3,7 @@ import { db, signIn, describeError } from "./firebase.js?v=2";
 import { CHARACTERS, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
 import { teamList, playingTeams, soloTeamId, namesList, nameOf } from "./teams.js?v=2";
-import { GUESSES, pointsFor, progress } from "./kendis.js?v=2";
+import { GUESSES, pointsFor, clueLabel, progress } from "./kendis.js?v=2";
 import { formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
 import { boardHtml, drawStrings, formatPoints } from "./forbind.js?v=2";
@@ -275,7 +275,11 @@ function gameText(me, s) {
     <h1>${s.paused ? "Pause" : `${points} point`}</h1>
     ${teamLine}
     <p class="lede">${
-      s.paused ? `Spillet er sat på pause. ${we} har ${points} point.` : "Spillet er i gang. Kig på storskærmen."
+      s.paused
+        ? `Spillet er sat på pause. ${we} har ${points} point.`
+        : s.showRules || DREJEBOG[s.step]?.type === "rules"
+          ? "Reglerne står på storskærmen."
+          : "Spillet er i gang. Kig på storskærmen."
     }</p>`;
 }
 
@@ -333,7 +337,8 @@ function renderKendis(me, step) {
   const cluesEl = app.querySelector("#k-clues");
   if (cluesEl.dataset.count !== String(clues.length)) {
     cluesEl.dataset.count = String(clues.length);
-    cluesEl.innerHTML = clues
+    cluesEl.innerHTML = clues.length
+      ? clues
       .map(
         (text, i) => `
         <li class="phone-clue${i === clues.length - 1 ? " latest" : ""}">
@@ -341,7 +346,8 @@ function renderKendis(me, step) {
           <p>${escape(text)}</p>
         </li>`,
       )
-      .join("");
+      .join("")
+      : '<li class="phone-clue no-clue"><p>Ingen ledetråde endnu. Gæt ud fra billedet på storskærmen og få 3 point.</p></li>';
   }
 
   // What happens now.
@@ -359,7 +365,7 @@ function renderKendis(me, step) {
   } else if (p?.right) {
     status = `
       <p class="k-big right">Rigtigt!</p>
-      <p class="lede">Det er ${escape(p.right.verdict.as || p.right.text)}. ${we} får ${p.right.verdict.points} point.</p>`;
+      <p class="lede">Det er ${escape(p.right.verdict.as || p.right.text)}. ${we} får ${formatPoints(p.right.verdict.points)} point.</p>`;
   } else if (k.status === "countdown") {
     status = `<p class="k-big">Svaret kommer om ${k.countdown}</p>`;
   } else if (s.paused) {
@@ -376,7 +382,7 @@ function renderKendis(me, step) {
   button.textContent = p?.pending ? "Tjekker gættet …" : "Gæt";
   if (p) {
     app.querySelector("#k-left").textContent =
-      `${p.left} gæt tilbage. Rigtigt nu giver ${pointsFor(k.clue)} point.`;
+      `${p.left} gæt tilbage. Rigtigt nu giver ${formatPoints(pointsFor(k.clue))} point.`;
   }
 
   // Your team's guesses so far.
@@ -388,7 +394,7 @@ function renderKendis(me, step) {
       return `
         <li class="guess ${cls}">
           <span class="guess-text">${escape(g.text)}</span>
-          <span class="guess-meta">${nameOf(g.by)}, ledetråd ${g.clue}</span>
+          <span class="guess-meta">${nameOf(g.by)}, ${clueLabel(g.clue)}</span>
           <span class="guess-verdict">${verdict}</span>
         </li>`;
     })
@@ -552,7 +558,7 @@ function showAnswerOnMap(me, st, mine) {
     new maplibregl.Marker({ element: pinElement({ answer: true }) }).setLngLat(truth).addTo(map);
     if (mine) {
       drawLines(map, "my-line", [{ from: [mine.lng, mine.lat], to: truth, color: "#b5162b" }]);
-      map.fitBounds(new maplibregl.LngLatBounds(truth, truth).extend([mine.lng, mine.lat]), { padding: 60, maxZoom: 6 });
+      map.fitBounds(new maplibregl.LngLatBounds(truth, truth).extend([mine.lng, mine.lat]), { padding: 60, maxZoom: 11 }); // close guesses: zoom right in
     } else {
       map.flyTo({ center: truth, zoom: 4 });
     }

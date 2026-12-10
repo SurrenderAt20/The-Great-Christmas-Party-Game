@@ -23,7 +23,11 @@ export function kendisNews(name, teams, guesses = {}, verdicts = {}) {
     const list = Object.keys(mine).sort().map((n) => ({ ...mine[n], verdict: judged[n] }));
     const right = list.find((g) => g.verdict?.ok);
     if (right) {
-      const when = right.clue === 1 ? "allerede på første ledetråd" : `på ${ORDINAL[right.clue - 1] || right.clue + "."} ledetråd`;
+      const when = !right.clue
+        ? "uden en eneste ledetråd"
+        : right.clue === 1
+          ? "allerede på første ledetråd"
+          : `på ${ORDINAL[right.clue - 1] || right.clue + "."} ledetråd`;
       rights.push(`${t.name} genkendte ${name} ${when} og fik ${points(right.verdict.points)}`);
     } else if (list.length >= GUESSES) {
       missed.push(t.name);

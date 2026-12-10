@@ -5,7 +5,7 @@ const players = { niklas: { at: 1 }, kasper: { at: 1 }, joni: { at: 1 }, teis: {
 const solo = s === "solo";
 const teams = solo ? {} : { t1: { name: "Nisserne", icon: "", max: 2 }, t2: { name: "Rensdyrene", icon: "", max: 3 } };
 const teamOf = solo ? { teis: "t9" } : { kasper: "t1", niklas: "t2" };
-const step = { solo: 0, lobby: 0, title: 1, kendis: 2, sted: 4, forbind: 6 }[s] ?? 0;
+const step = { solo: 0, lobby: 0, title: 1, rules: 2, kendis: 3, sted: 6, forbind: 9 }[s] ?? 0;
 const game = {
   meta: { host: "x", createdAt: now - 60000 }, screen: true, players, teams, teamOf,
   presence: { niklas: true, kasper: true },
@@ -17,7 +17,7 @@ if (s !== "lobby" && !solo) game.teamOf.joni = "t2";
 if (s === "kendis") {
   game.kendis = { key: "0-x", index: 0, total: 2, clue: 2, clueCount: 4, clues: ["Første ledetråd om typen", "Anden ledetråd, lidt lettere"], status: "open" };
   game.guesses = { "0-x": { t1: { 0: { text: "Forkert Navn", by: "kasper", clue: 1, at: 1 }, 1: { text: "Test Typesen", by: "kasper", clue: 2, at: 2 } }, t2: { 0: { text: "Måske ham", by: "niklas", clue: 2, at: 3 } } } };
-  game.verdicts = { "0-x": { t1: { 0: { ok: false, points: 0 }, 1: { ok: true, points: 3 } } } };
+  game.verdicts = { "0-x": { t1: { 0: { ok: false, points: 0 }, 1: { ok: true, points: 1 } } } };
 }
 if (s === "sted") {
   game.sted = { key: "0-y", index: 0, total: 2, image: "img/characters/lasse.jpg", status: "open", endsAt: now + 18000 };

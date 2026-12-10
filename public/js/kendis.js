@@ -11,9 +11,13 @@
 export const GUESSES = 3;
 export const COUNTDOWN = 5;
 
-// Points for a right answer, by the number of clues shown when the team guessed.
-const POINTS = [3, 3, 2, 1];
-export const pointsFor = (clue) => POINTS[clue - 1] ?? 0;
+// Points for a right answer, by the number of clues shown when the player guessed. A round starts
+// with no clue at all (only the blurred picture): 3 point then, 2 after one clue, 1 after two,
+// and half a point after three or more.
+export const pointsFor = (clues) => (clues <= 0 ? 3 : clues === 1 ? 2 : clues === 2 ? 1 : 0.5);
+
+// "uden ledetråd", "ledetråd 2": when a guess was made.
+export const clueLabel = (clues) => (clues > 0 ? `ledetråd ${clues}` : "uden ledetråd");
 
 // "Kim Larsen", "kim larsen" and "Kim-Larsen" are the same answer.
 export function normalize(text) {
