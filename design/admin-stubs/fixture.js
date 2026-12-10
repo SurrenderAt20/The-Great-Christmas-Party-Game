@@ -5,7 +5,7 @@ const players = { niklas: { at: 1 }, kasper: { at: 1 }, joni: { at: 1 }, teis: {
 const solo = s === "solo";
 const teams = solo ? {} : { t1: { name: "Nisserne", icon: "", max: 2 }, t2: { name: "Rensdyrene", icon: "", max: 3 } };
 const teamOf = solo ? { teis: "t9" } : { kasper: "t1", niklas: "t2" };
-const step = { solo: 0, lobby: 0, title: 1, rules: 2, kendis: 3, standings: 4, sted: 7, forbind: 11 }[s] ?? 0;
+const step = { solo: 0, lobby: 0, title: 1, rules: 2, kendis: 3, standings: 4, sted: 7, forbind: 11, review: 11 }[s] ?? 0;
 const game = {
   meta: { host: "x", createdAt: now - 60000 }, screen: true, players, teams, teamOf,
   presence: { niklas: true, kasper: true },
@@ -27,6 +27,13 @@ if (s === "forbind") {
   game.forbind = { key: "0-z", index: 0, total: 1, title: "Test-brættet", status: "open", left: [], right: [] };
   game.links = { "0-z": { kasper: { pairs: { l0: "r0" }, at: 1 } } };
 }
+// "review": the second board is done, and the first is being shown again on the big screen.
+if (s === "review") {
+  const done = (key, index, title) => ({ key, index, total: 3, number: index + 1, title, status: "revealed", left: [], right: [], results: { kasper: { correct: 2, total: 3, points: 1 } } });
+  game.forbind = done("1-z", 1, "Andet bræt");
+  game.history = { forbind: { 0: done("0-z", 0, "Test-brættet"), 1: done("1-z", 1, "Andet bræt") } };
+  game.state.review = { type: "forbind", index: 0 };
+}
 export const data = {
   admins: { vaert: true },
   ".info": { serverTimeOffset: 0 },
@@ -37,6 +44,10 @@ export const data = {
       { name: "Anden Type", image: "", clues: ["a", "b", "c", "d"] },
     ],
     steder: [{ name: "Et sted, Et land", note: "En note til værten", lat: 51, lng: 1, image: "img/characters/lasse.jpg" }, { name: "Andet sted", lat: 0, lng: 0, image: "" }],
-    forbind: [{ title: "Test-brættet", pairs: [{ left: { text: "Rød" }, right: { text: "Jordbær" } }, { left: { text: "Gul" }, right: { text: "Banan" } }, { left: { text: "Grøn" }, right: { text: "Agurk" } }] }],
+    forbind: [
+      { title: "Test-brættet", pairs: [{ left: { text: "Rød" }, right: { text: "Jordbær" } }, { left: { text: "Gul" }, right: { text: "Banan" } }, { left: { text: "Grøn" }, right: { text: "Agurk" } }] },
+      { title: "Andet bræt", pairs: [{ left: { text: "A" }, right: { text: "1" } }, { left: { text: "B" }, right: { text: "2" } }, { left: { text: "C" }, right: { text: "3" } }] },
+      { title: "Tredje bræt", pairs: [{ left: { text: "X" }, right: { text: "9" } }, { left: { text: "Y" }, right: { text: "8" } }, { left: { text: "Z" }, right: { text: "7" } }] },
+    ],
   },
 };

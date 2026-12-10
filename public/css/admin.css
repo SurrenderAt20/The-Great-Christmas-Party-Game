@@ -203,6 +203,7 @@ code { font-size: 13px; word-break: break-all; }
 .chapter-row.current { box-shadow: inset 5px 0 0 var(--julerod); font-weight: 700; }
 .chapter-now { color: var(--julerod); font-weight: 700; white-space: nowrap; }
 .chapter-row .text-button { flex: none; white-space: nowrap; }
+.round-done { margin-left: var(--s2); font-size: 14px; font-weight: 400; color: var(--blaek-svag); }
 .chapter-nav > .secondary { min-height: var(--h1); font-size: 19px; }
 .text-actions { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 

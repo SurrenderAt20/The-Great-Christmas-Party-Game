@@ -337,9 +337,9 @@ function renderControls() {
       <div><dt>Næste</dt><dd>${next ? escape(next.title) : "Det her er sidste del"}</dd></div>
       ${step.answer ? `<div><dt>Svar</dt><dd>${escape(step.answer)}</dd></div>` : ""}
     </dl>
-    ${step.type === "kendis" ? kendisControls() : ""}
-    ${step.type === "sted" ? stedControls() : ""}
-    ${step.type === "forbind" ? forbindControls() : ""}
+    ${step.type === "kendis" ? kendisControls() + roundList("kendis", kendisser, "Type", (x) => x.name) : ""}
+    ${step.type === "sted" ? stedControls() + roundList("sted", steder, "Destination", (x) => x.name) : ""}
+    ${step.type === "forbind" ? forbindControls() + roundList("forbind", braetter, "Bræt", (x) => x.title) : ""}
     ${chapterNav(s.step)}
     <div class="text-actions">
       <button class="text-button" data-action="lobby">Tilbage til lobbyen</button>
@@ -348,6 +348,52 @@ function renderControls() {
 }
 
 // Every chapter, with a way to jump straight to it or skip the one that is on now.
+// Starting another round while one is still being played stops that one; it gives no points.
+function okToSkip(type, index) {
+  const current = game[type];
+  if (!current || current.index === index || current.status === "revealed") return true;
+  return confirm("Runden, der er i gang, bliver stoppet uden point. Start den anden runde alligevel?");
+}
+
+// Every round of the chapter. A round that has been played can be shown again on the big screen,
+// just to look at: the answers and points stay as they are. One not played yet can be started,
+// so a round can be skipped.
+function roundList(type, items, noun, nameOf) {
+  if (!items?.length || !game.state) return "";
+  const current = game[type];
+  const saved = game.history?.[type] || {};
+  const review = state().review;
+  const running = current && current.status !== "revealed";
+  const rows = items
+    .map((item, i) => {
+      const label = roundLabel({ ...numbering(items, i), index: i }, noun);
+      const isNow = current?.index === i;
+      const shown = review?.type === type && review.index === i;
+      let action;
+      if (isNow) action = `<span class="chapter-now">${shown ? "Vises igen" : "Nu"}</span>`;
+      else if (saved[i])
+        action = `<button class="text-button" data-action="review" data-path="${type}" data-id="${i}" ${running ? "disabled" : ""}>
+          ${shown ? "Skjul igen" : "Vis igen"}</button>`;
+      else action = `<button class="text-button" data-action="${type}-start" data-id="${i}">Start</button>`;
+      return `
+        <li class="chapter-row${isNow || shown ? " current" : ""}">
+          <span>${escape(label)}: ${escape(nameOf(item) || "")}${saved[i] && !isNow ? ' <span class="round-done">Spillet</span>' : ""}</span>
+          ${action}
+        </li>`;
+    })
+    .join("");
+  return `
+    <div class="chapter-nav">
+      <h3>Alle runder i kapitlet</h3>
+      <ol class="chapter-list">${rows}</ol>
+      <p class="small">${
+        running
+          ? "Vis igen virker, når runden, der er i gang, er afsluttet."
+          : "Vis igen viser runden på storskærmen igen. Svar og point bliver ikke ændret."
+      }</p>
+    </div>`;
+}
+
 function chapterNav(current) {
   const list = sections();
   const here = list.findIndex((p) => current >= p.start && current <= p.end);
@@ -502,7 +548,7 @@ async function startKendis(index) {
   const key = `${index}-${Date.now().toString(36)}`;
   if (k && k.index === index) {
     if (!confirm("Start typen forfra? Gættene bliver slettet, og pointene fra den bliver trukket fra igen.")) return;
-    const undo = { [`guesses/${k.key}`]: null, [`verdicts/${k.key}`]: null };
+    const undo = { [`guesses/${k.key}`]: null, [`verdicts/${k.key}`]: null, [`history/kendis/${index}`]: null };
     for (const [team, list] of Object.entries(game.verdicts?.[k.key] || {})) {
       const points = Object.values(list).reduce((sum, v) => sum + (v.ok ? v.points : 0), 0);
       if (points && !k.practice) undo[`scores/${team}`] = increment(-points);
@@ -618,7 +664,7 @@ async function startSted(index) {
   const st = game.sted;
   if (st && st.index === index) {
     if (!confirm("Start destinationen forfra? Nålene bliver slettet, og pointene fra den bliver trukket fra igen.")) return;
-    const undo = { [`pins/${st.key}`]: null };
+    const undo = { [`pins/${st.key}`]: null, [`history/sted/${index}`]: null };
     const perTeam = {};
     for (const [id, r] of Object.entries(st.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
@@ -717,7 +763,7 @@ async function startForbind(index) {
   const fb = game.forbind;
   if (fb && fb.index === index) {
     if (!confirm("Start brættet forfra? Svarene bliver slettet, og pointene fra det bliver trukket fra igen.")) return;
-    const undo = { [`links/${fb.key}`]: null, [`drafts/${fb.key}`]: null };
+    const undo = { [`links/${fb.key}`]: null, [`drafts/${fb.key}`]: null, [`history/forbind/${index}`]: null };
     const perTeam = {};
     for (const [id, r] of Object.entries(fb.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
@@ -1031,7 +1077,7 @@ async function act(action, { id, path, n, delta, step }) {
             ? Math.max(s.step - 1, 0)
             : Math.max(0, Math.min(Number(step) || 0, DREJEBOG.length - 1));
       if (!okToLeave(target)) return;
-      return update(stateRef, { step: target, reveal: false, showScores: false, showRules: false });
+      return update(stateRef, { step: target, reveal: false, showScores: false, showRules: false, review: null });
     }
     case "pause": {
       // A running "Hvor i verden?" clock stops too, and keeps the seconds that were left.
@@ -1107,17 +1153,27 @@ async function act(action, { id, path, n, delta, step }) {
       await remove(ref(db, `secrets/${id}`)).catch(() => {});
       return;
     }
+    case "review": {
+      const shown = s.review?.type === path && s.review.index === Number(id);
+      return update(stateRef, { review: shown ? null : { type: path, index: Number(id) }, showScores: false, showRules: false });
+    }
     case "forbind-start":
+      if (!okToSkip("forbind", Number(id))) return;
+      if (s.review) await update(stateRef, { review: null });
       return startForbind(Number(id));
     case "forbind-force":
       if (!confirm("Ikke alle har trykket Tjek. Vis svaret alligevel? De snore, de har nået at trække, tæller med.")) return;
       return update(ref(db, `games/${code}/forbind`), { status: "countdown", countdown: FB_COUNTDOWN });
     case "sted-start":
+      if (!okToSkip("sted", Number(id))) return;
+      if (s.review) await update(stateRef, { review: null });
       return startSted(Number(id));
     case "sted-stop":
       if (!confirm("Stop tiden nu? Nålene låses, og svaret vises.")) return;
       return update(ref(db, `games/${code}/sted`), { endsAt: serverNow() - 2000, remaining: null });
     case "kendis-start":
+      if (!okToSkip("kendis", Number(id))) return;
+      if (s.review) await update(stateRef, { review: null });
       return startKendis(Number(id));
     case "kendis-clue": {
       const k = game.kendis;

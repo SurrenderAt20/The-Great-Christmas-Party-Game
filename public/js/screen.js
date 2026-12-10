@@ -159,6 +159,7 @@ function showGame(code) {
         first = false;
         judge();
         boardsDone();
+        saveRevealed();
       },
       onError,
     ),
@@ -175,6 +176,27 @@ function showGame(code) {
       () => {},
     ),
   ];
+}
+
+// Every revealed round is saved under games/<code>/history/<type>/<index>, so the admin can show it
+// again later ("Vis igen"). Only the big screen writes it; showing it again changes nothing.
+const savedRounds = new Map(); // path -> what this screen last wrote there
+function saveRevealed() {
+  for (const type of ["kendis", "sted", "forbind"]) {
+    const round = game[type];
+    if (round?.status !== "revealed" || !Number.isInteger(round.index)) continue;
+    const path = `history/${type}/${round.index}`;
+    const copy = JSON.stringify(round);
+    if (JSON.stringify(game.history?.[type]?.[round.index] ?? null) === copy || savedRounds.get(path) === copy) continue;
+    savedRounds.set(path, copy);
+    set(ref(db, `games/${gameCode}/${path}`), round).catch(() => savedRounds.delete(path));
+  }
+}
+
+// The round on the big screen: the one being played, or a saved one the admin shows again.
+function shownRound(type) {
+  const review = game.state?.review;
+  return (review?.type === type && game.history?.[type]?.[review.index]) || game[type];
 }
 
 // Tell the admin which game this screen shows. Firebase clears the mark when the screen goes away.
@@ -439,7 +461,7 @@ function updateLineup(celebrate) {
 // guesses) the screen counts down from ten and shows who it was. The admin can pause the countdown.
 
 function renderKendis(step) {
-  const k = game.kendis;
+  const k = shownRound("kendis");
   stage.className = "stage kendis-stage";
   if (!k) {
     stage.dataset.key = "";
@@ -654,7 +676,7 @@ setInterval(() => {
 let placeMap = null; // { key, map }
 
 function renderSted(step) {
-  const st = game.sted;
+  const st = shownRound("sted");
   stage.className = "stage sted-stage";
   if (!st) {
     stage.dataset.key = "";
@@ -838,7 +860,7 @@ setInterval(() => {
 // pressed Tjek the screen counts down, checks every phone against the answer and draws the right strings.
 
 function renderForbind(step) {
-  const fb = game.forbind;
+  const fb = shownRound("forbind");
   stage.className = "stage sted-stage forbind-stage";
   if (!fb) {
     stage.dataset.key = "";
@@ -915,7 +937,7 @@ function renderForbind(step) {
 // The answer on a photo board: each photo gets a label with what is on it ("Madrid: Edificio
 // Metrópolis"), or else the name it belongs with.
 function labelGallery() {
-  const fb = game.forbind;
+  const fb = shownRound("forbind");
   if (fb?.status !== "revealed" || !fb.reveal?.pairs) return;
   stage.querySelectorAll(".fb-shot").forEach((shot) => {
     const caption = shot.querySelector("figcaption");
@@ -927,7 +949,7 @@ function labelGallery() {
 }
 
 function drawBoardAnswer() {
-  const fb = game.forbind;
+  const fb = shownRound("forbind");
   const board = stage.querySelector(".fb-board");
   if (!board || fb?.status !== "revealed" || !fb.reveal?.pairs) return;
   const animate = board.dataset.drawn !== fb.key;
@@ -939,7 +961,7 @@ function drawBoardAnswer() {
 }
 addEventListener("resize", () => {
   const board = stage.querySelector(".fb-board");
-  if (board) board.dataset.drawn = game.forbind?.key || "";
+  if (board) board.dataset.drawn = shownRound("forbind")?.key || "";
   drawBoardAnswer();
 });
 

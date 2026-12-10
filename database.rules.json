@@ -44,6 +44,18 @@
           },
           "$other": {
             ".validate": false
+          },
+          "review": {
+            ".validate": "newData.hasChildren(['type', 'index'])",
+            "type": {
+              ".validate": "newData.val() === 'kendis' || newData.val() === 'sted' || newData.val() === 'forbind'"
+            },
+            "index": {
+              ".validate": "newData.isNumber() && newData.val() >= 0"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         },
         "teams": {
@@ -237,6 +249,12 @@
                 ".validate": false
               }
             }
+          }
+        },
+        "history": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          "$type": {
+            ".validate": "$type === 'kendis' || $type === 'sted' || $type === 'forbind'"
           }
         }
       }
