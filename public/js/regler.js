@@ -15,7 +15,7 @@ export const RULES = {
   kendis: {
     title: "Kender du typen",
     steps: [
-      "Storskærmen viser et sløret billede af en kendt person.",
+      "Storskærmen viser et sløret billede af en person.",
       `Skriv dit gæt på telefonen. Du har ${GUESSES} gæt.`,
       "Ledetrådene kommer én ad gangen. Jo før du gætter rigtigt, jo flere point.",
       "Alle, der gætter rigtigt, får point. Svaret kommer, når alle har gættet rigtigt eller brugt deres gæt.",
