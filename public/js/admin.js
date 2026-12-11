@@ -16,6 +16,7 @@ import { teamColor, teamList, playingTeams, teamIdOf, soloTeamId, nextFreeTeamId
 import { GUESSES, COUNTDOWN, pointsFor, clueLabel, progress } from "./kendis.js?v=2";
 import { SECONDS, formatKm, secondsLeft } from "./sted.js?v=2";
 import { COUNTDOWN as FB_COUNTDOWN, randomId, shuffle, formatPoints } from "./forbind.js?v=2";
+import { racePlaces } from "./race.js?v=2";
 import {
   ref,
   get,
@@ -46,6 +47,7 @@ let newTeamMax = 2;
 let kendisser = null; // the people for "Kender du typen", from content/kendisser
 let steder = null; // the places for "Hvor i verden?", from content/steder
 let braetter = null; // the boards for "Hvad hører sammen?", from content/forbind
+let races = null; // the races for "The Big Christmas Race", from content/race
 let serverOffset = 0;
 onValue(ref(db, ".info/serverTimeOffset"), (snap) => (serverOffset = snap.val() || 0));
 const serverNow = () => Date.now() + serverOffset;
@@ -86,6 +88,13 @@ async function start() {
       renderControls();
     })
     .catch(() => (braetter = []));
+  get(ref(db, "content/race"))
+    .then((snap) => {
+      const value = snap.val();
+      races = (Array.isArray(value) ? value : Object.values(value || {})).filter((r) => r?.questions?.length);
+      renderControls();
+    })
+    .catch(() => (races = []));
 }
 
 // ---------- Login ----------
@@ -340,6 +349,7 @@ function renderControls() {
     ${step.type === "kendis" ? kendisControls() + roundList("kendis", kendisser, "Type", (x) => x.name) : ""}
     ${step.type === "sted" ? stedControls() + roundList("sted", steder, "Destination", (x) => x.name) : ""}
     ${step.type === "forbind" ? forbindControls() + roundList("forbind", braetter, "Bræt", (x) => x.title) : ""}
+    ${step.type === "race" ? raceControls() + roundList("race", races, "Løb", (x) => x.title) : ""}
     ${chapterNav(s.step)}
     <div class="text-actions">
       <button class="text-button" data-action="lobby">Tilbage til lobbyen</button>
@@ -435,7 +445,8 @@ function okToLeave(target) {
   const running =
     (type === "kendis" && ["open", "countdown"].includes(game.kendis?.status)) ||
     (type === "sted" && game.sted?.status === "open") ||
-    (type === "forbind" && ["open", "countdown"].includes(game.forbind?.status));
+    (type === "forbind" && ["open", "countdown"].includes(game.forbind?.status)) ||
+    (type === "race" && game.race?.status === "open");
   return !running || confirm("Runden er ikke færdig endnu. Gå videre alligevel? Den står og venter, til I kommer tilbage.");
 }
 
@@ -801,6 +812,113 @@ async function startForbind(index) {
   });
 }
 
+// ---------- The Big Christmas Race ----------
+
+const raceQuestions = (item) => (item?.questions || []).filter((q) => q?.q && q?.answer != null && q.answer !== "");
+
+function raceControls() {
+  if (!game.state) return "";
+  if (races === null) return '<div class="kendis-admin"><p class="small">Henter løbene …</p></div>';
+  if (!races.length) {
+    return `<div class="kendis-admin"><p class="small">Der er ingen løb endnu. De ligger i databasen under
+      content/race.</p></div>`;
+  }
+  const r = game.race;
+  if (!r) {
+    return `
+      <div class="kendis-admin">
+        <p class="phase-detail">${roundLabel({ ...numbering(races, 0), index: 0 }, "Løb")}: <strong>${escape(races[0].title || "")}</strong>,
+          ${raceQuestions(races[0]).length} spørgsmål</p>
+        <button class="primary big" data-action="race-start" data-id="0">Start ${roundName(races, 0, "løb")}</button>
+        <p class="small">Spørgsmålene kommer på telefonerne. Løbet slutter, når alle undtagen den sidste er i mål.</p>
+      </div>`;
+  }
+
+  const item = races[r.index] || { questions: [] };
+  const questions = raceQuestions(item);
+  const nextIndex = r.index + 1;
+  const racers = game.racers?.[r.key] || {};
+  const over = r.status === "revealed";
+  const people = joinedPlayers();
+  const order = over
+    ? Object.entries(r.results || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => a.place - b.place)
+    : racePlaces(racers, people.map((c) => c.id));
+  const now = serverNow();
+  const rows = order
+    .map((p) => {
+      const me = racers[p.id] || {};
+      const note = over
+        ? `nr. ${p.place}, ${p.step} af ${r.count}, ${formatPoints(p.points)} point`
+        : me.doneAt
+          ? `i mål som nr. ${p.place}`
+          : `${p.step} af ${r.count}${(me.lockedUntil || 0) > now ? ", låst" : me.wrong ? `, ${me.wrong} forkert` : ""}`;
+      return `
+        <li class="admin-guess ${me.doneAt || (over && p.points) ? "right" : ""}">
+          <span class="admin-guess-text">${nameOf(p.id)}</span>
+          <span class="admin-guess-meta">${note}</span>
+        </li>`;
+    })
+    .join("");
+  const body = over
+    ? nextIndex < races.length
+      ? `<button class="primary big" data-action="race-start" data-id="${nextIndex}">Start ${roundName(races, nextIndex, "løb")}</button>
+         <p class="small">Næste er ${escape(races[nextIndex].title || "")}.</p>`
+      : '<p class="small">Det var det sidste løb. Tryk Næste for at gå videre.</p>'
+    : `<button class="text-button danger" data-action="race-stop" ${r.stopped ? "disabled" : ""}>Stop løbet nu</button>
+       <p class="small">Løbet slutter af sig selv, når kun én mangler. Stop det kun, hvis det går i stå.</p>`;
+  return `
+    <div class="kendis-admin">
+      <p class="small">${roundLabel(r, "Løb")}${r.practice ? ". Pointene tæller ikke" : ""}${over ? ". Slut" : ""}</p>
+      <p class="kendis-answer-name">${escape(item.title || r.title || "")}</p>
+      <div class="admin-guesses"><ul>${rows}</ul></div>
+      ${body}
+      <details class="race-answers">
+        <summary>Spørgsmål og svar</summary>
+        <ol>${questions.map((q) => `<li><span>${escape(q.q)}</span> <strong>${escape(String(q.answer))}</strong></li>`).join("")}</ol>
+      </details>
+      <button class="text-button" data-action="race-start" data-id="${r.index}">Start løbet forfra</button>
+    </div>`;
+}
+
+async function startRace(index) {
+  const item = races[index];
+  const questions = raceQuestions(item);
+  if (!questions.length) return;
+  const r = game.race;
+  if (r && r.index === index) {
+    if (!confirm("Start løbet forfra? Alle starter forfra, og pointene fra det bliver trukket fra igen.")) return;
+    const undo = { [`raceTries/${r.key}`]: null, [`racers/${r.key}`]: null, [`history/race/${index}`]: null };
+    const perTeam = {};
+    for (const [id, x] of Object.entries(r.results || {})) {
+      const team = teamIdOf(id, game.teams, game.teamOf, game.players);
+      if (team && x.points && !r.practice) perTeam[team] = (perTeam[team] || 0) + x.points;
+    }
+    for (const [team, points] of Object.entries(perTeam)) undo[`scores/${team}`] = increment(-points);
+    await update(ref(db, `games/${code}`), undo);
+  }
+  // The answers and the three options wait in the secret; the phones only get the questions.
+  // Everyone sees the options in the same order.
+  const key = `${index}-${Date.now().toString(36)}`;
+  await set(ref(db, `secrets/${code}/race`), {
+    key,
+    answers: questions.map((q) => ({
+      answer: String(q.answer),
+      aliases: (q.aliases || []).map(String),
+      options: shuffle([String(q.answer), ...(q.wrong || []).map(String)].slice(0, 3)),
+    })),
+  });
+  await set(ref(db, `games/${code}/race`), {
+    key,
+    index,
+    ...numbering(races, index),
+    title: item.title || "",
+    status: "open",
+    count: questions.length,
+    questions: questions.map((q) => String(q.q)),
+    images: questions.map((q) => q.image || ""), // a picture on the phone, if the question has one
+  });
+}
+
 function namesListOf(chars) {
   const names = chars.map((c) => c.name);
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} og ${names.at(-1)}` : names[0];
@@ -1132,6 +1250,9 @@ async function act(action, { id, path, n, delta, step }) {
         pins: null,
         forbind: null,
         links: null,
+        race: null,
+        raceTries: null,
+        racers: null,
       });
     case "team-points":
       return runTransaction(ref(db, `games/${code}/scores/${id}`), (v) => (v || 0) + delta);
@@ -1173,6 +1294,13 @@ async function act(action, { id, path, n, delta, step }) {
     case "forbind-force":
       if (!confirm("Ikke alle har trykket Tjek. Vis svaret alligevel? De snore, de har nået at trække, tæller med.")) return;
       return update(ref(db, `games/${code}/forbind`), { status: "countdown", countdown: FB_COUNTDOWN });
+    case "race-start":
+      if (!okToSkip("race", Number(id))) return;
+      if (s.review) await update(stateRef, { review: null });
+      return startRace(Number(id));
+    case "race-stop":
+      if (!confirm("Stop løbet nu? De, der ikke er i mål, får plads efter, hvor langt de er nået.")) return;
+      return update(ref(db, `games/${code}/race`), { stopped: true });
     case "sted-start":
       if (!okToSkip("sted", Number(id))) return;
       if (s.review) await update(stateRef, { review: null });

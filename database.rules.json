@@ -48,7 +48,7 @@
           "review": {
             ".validate": "newData.hasChildren(['type', 'index'])",
             "type": {
-              ".validate": "newData.val() === 'kendis' || newData.val() === 'sted' || newData.val() === 'forbind'"
+              ".validate": "newData.val() === 'kendis' || newData.val() === 'sted' || newData.val() === 'forbind' || newData.val() === 'race'"
             },
             "index": {
               ".validate": "newData.isNumber() && newData.val() >= 0"
@@ -254,10 +254,61 @@
             }
           }
         },
+        "race": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['key', 'index', 'status', 'count'])",
+          "status": {
+            ".validate": "newData.val() === 'open' || newData.val() === 'revealed'"
+          },
+          "count": {
+            ".validate": "newData.isNumber() && newData.val() >= 1"
+          },
+          "stopped": {
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "raceTries": {
+          ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+          "$key": {
+            "$character": {
+              ".write": "auth != null && newData.exists() && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && root.child('games').child($code).child('race/key').val() === $key && root.child('games').child($code).child('race/status').val() === 'open' && root.child('games').child($code).child('state/paused').val() !== true && !root.child('games').child($code).child('racers').child($key).child($character).child('doneAt').exists() && (!root.child('games').child($code).child('racers').child($key).child($character).child('lockedUntil').exists() || root.child('games').child($code).child('racers').child($key).child($character).child('lockedUntil').val() <= now) && !(data.child('q').val() === newData.child('q').val() && data.child('n').val() === newData.child('n').val())",
+              ".validate": "newData.hasChildren(['q', 'n', 'text', 'at']) && ((!root.child('games').child($code).child('racers').child($key).child($character).child('step').exists() && newData.child('q').val() === 0) || newData.child('q').val() === root.child('games').child($code).child('racers').child($key).child($character).child('step').val()) && ((!root.child('games').child($code).child('racers').child($key).child($character).child('wrong').exists() && newData.child('n').val() === 1) || newData.child('n').val() === root.child('games').child($code).child('racers').child($key).child($character).child('wrong').val() + 1)",
+              "q": {
+                ".validate": "newData.isNumber()"
+              },
+              "n": {
+                ".validate": "newData.isNumber()"
+              },
+              "text": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "racers": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          "$key": {
+            "$character": {
+              ".validate": "$character.matches(/^(niklas|kasper|ludvig|joni|teis)$/) && newData.hasChildren(['step', 'wrong'])",
+              "step": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              },
+              "wrong": {
+                ".validate": "newData.isNumber() && newData.val() >= 0"
+              }
+            }
+          }
+        },
         "history": {
           ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
           "$type": {
-            ".validate": "$type === 'kendis' || $type === 'sted' || $type === 'forbind'"
+            ".validate": "$type === 'kendis' || $type === 'sted' || $type === 'forbind' || $type === 'race'"
           }
         }
       }

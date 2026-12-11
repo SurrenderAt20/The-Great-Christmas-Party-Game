@@ -6,6 +6,7 @@
 //   kendis  "Kender du typen" (see kendis.js), with every kendis from content/kendisser in order
 //   sted    "Hvor i verden?" (see sted.js), one round per place in content/steder
 //   forbind "Hvad hører sammen?" (see forbind.js), one round per board in content/forbind
+//   race    "The Big Christmas Race" (see race.js), one race with every question in content/race
 //   standings  the standings between two chapters (the same board as the admin's "Vis stillingen")
 //   finale  the winners on a podium, and everyone's points on a list
 export const DREJEBOG = [
@@ -69,6 +70,26 @@ export const DREJEBOG = [
     type: "forbind",
     title: "Hvad hører sammen?",
     chapter: "Kapitel 3",
+  },
+  {
+    type: "standings",
+    title: "Stillingen efter kapitel 3",
+  },
+  {
+    type: "title",
+    title: "Kapitel 4",
+    text: "The Big Christmas Race. Svar rigtigt, og klatr op ad din snor.",
+    chapter: "Kapitel 4",
+  },
+  {
+    type: "rules",
+    title: "Reglerne",
+    chapter: "Kapitel 4",
+  },
+  {
+    type: "race",
+    title: "The Big Christmas Race",
+    chapter: "Kapitel 4",
   },
   {
     type: "title",

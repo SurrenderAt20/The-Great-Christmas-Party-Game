@@ -8,6 +8,7 @@ import { roundLabel, NOT_COUNTED } from "./runde.js?v=2";
 import { formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
 import { boardHtml, drawStrings, formatPoints } from "./forbind.js?v=2";
+import { TYPED_TRIES, PENALTY_SECONDS, racerNow, racePlaces } from "./race.js?v=2";
 import {
   ref,
   get,
@@ -137,6 +138,7 @@ function render() {
   if (me && s.phase === "playing" && step.type === "kendis" && game.kendis) return renderKendis(me, step);
   if (me && s.phase === "playing" && step.type === "sted" && game.sted) return renderSted(me, step);
   if (me && s.phase === "playing" && step.type === "forbind" && game.forbind) return renderForbind(me, step);
+  if (me && s.phase === "playing" && step.type === "race" && game.race) return renderRace(me, step);
   closePlaceMap();
   app.dataset.key = "";
   if (me) renderChosen(me);
@@ -893,6 +895,190 @@ async function submitLinks(me) {
     busy = false;
   }
 }
+
+// ---------- The Big Christmas Race ----------
+// One question at a time. Type the answer the first two tries, then pick one of three. A wrong
+// answer locks the phone for a few seconds. The page is built once per race and then updated in
+// place, so the answer field keeps the keyboard open from one question to the next.
+
+// The phone waits a little past the lock, so the database (which checks it too) has surely let go.
+const LOCK_MARGIN_MS = 400;
+let raceSeen = null; // { key, step }: to say "Rigtigt!" when the step goes up
+let raceRightUntil = 0;
+
+function renderRace(me, step) {
+  const r = game.race;
+  const viewKey = `race:${r.key}/${me.id}`;
+  if (app.dataset.key !== viewKey) {
+    app.dataset.key = viewKey;
+    app.className = "join race-phone";
+    app.innerHTML = `
+      <header class="page-head">
+        <p class="game-name" id="r-where"></p>
+        <h1>${escape(r.title || step.title)}</h1>
+      </header>
+      <div class="r-rope" id="r-rope" aria-hidden="true"><span></span></div>
+      <div class="k-status" id="r-status" aria-live="polite"></div>
+      <article class="r-question paper" id="r-question">
+        <p class="r-no" id="r-no"></p>
+        <p class="r-text" id="r-text"></p>
+        <figure class="r-figure" id="r-figure" hidden>
+          <img alt="">
+          <button class="fb-zoom" type="button" aria-label="Vis billedet større">${MAGNIFIER}</button>
+        </figure>
+      </article>
+      <form class="guess-form" id="r-form" autocomplete="off">
+        <label class="field">
+          <span class="field-label" id="r-left"></span>
+          <input name="answer" maxlength="60" autocomplete="off" autocorrect="off" autocapitalize="sentences"
+            spellcheck="false" enterkeyhint="send" placeholder="Dit svar">
+        </label>
+        <button class="primary" type="submit">Svar</button>
+      </form>
+      <div class="r-options" id="r-options" hidden>
+        <p class="field-label">Vælg det rigtige svar.</p>
+        <div class="r-options" id="r-option-list" role="group" aria-label="Svarmuligheder"></div>
+      </div>
+      <div class="fb-lightbox" id="r-lightbox" hidden>
+        <img alt="">
+        <p>Tryk for at lukke</p>
+      </div>`;
+    // The picture in full size: tap it or the magnifier, and tap again to close.
+    const lightbox = app.querySelector("#r-lightbox");
+    app.querySelector("#r-figure").addEventListener("click", () => {
+      lightbox.querySelector("img").src = app.querySelector("#r-figure img").getAttribute("src");
+      lightbox.hidden = false;
+    });
+    lightbox.addEventListener("click", () => (lightbox.hidden = true));
+    app.querySelector("#r-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      sendRaceAnswer(me, e.target.elements.answer);
+    });
+    app.querySelector("#r-options").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-value]");
+      if (btn) sendRaceAnswer(me, null, btn.dataset.value);
+    });
+  }
+  updateRace(me);
+}
+
+function updateRace(me) {
+  const r = game.race;
+  if (!r || !me) return;
+  const racer = game.racers?.[r.key]?.[me.id] || {};
+  const now = racerNow(racer, game.raceTries?.[r.key]?.[me.id], serverNow() - LOCK_MARGIN_MS);
+  const count = r.count || r.questions?.length || 0;
+  const s = gameState();
+
+  // A right answer: the step went up since last time.
+  if (raceSeen?.key === r.key && now.step > raceSeen.step) raceRightUntil = Date.now() + 1600;
+  raceSeen = { key: r.key, step: now.step };
+
+  app.querySelector("#r-where").textContent = `Spil ${code}, ${roundLabel(r, "løb").toLowerCase()}`;
+  app.querySelector("#r-rope span").style.width = `${count ? (now.step / count) * 100 : 0}%`;
+
+  const over = r.status === "revealed";
+  const question = app.querySelector("#r-question");
+  question.hidden = over || now.done;
+  app.querySelector("#r-no").textContent = `Spørgsmål ${Math.min(now.step + 1, count)} af ${count}`;
+  const text = r.questions?.[now.step] || "";
+  const textEl = app.querySelector("#r-text");
+  if (textEl.textContent !== text) textEl.textContent = text;
+  const image = r.images?.[now.step] || "";
+  const figure = app.querySelector("#r-figure");
+  figure.hidden = !image || over || now.done;
+  if (image && figure.querySelector("img").getAttribute("src") !== image) figure.querySelector("img").src = image;
+  if (!image || over || now.done) app.querySelector("#r-lightbox").hidden = true;
+
+  let status = "";
+  if (over) {
+    const res = r.results?.[me.id];
+    status = res
+      ? `<p class="k-big${res.place === 1 ? " right" : ""}">Nr. ${res.place}</p>
+         <p class="lede">${
+           r.practice
+             ? `Det ville give ${formatPoints(res.points)} point, ${NOT_COUNTED}.`
+             : res.points
+               ? `Du fik ${formatPoints(res.points)} point.`
+               : "Det gav ingen point denne gang."
+         } Du nåede ${res.step} af ${count} spørgsmål.</p>`
+      : '<p class="lede">Løbet er slut.</p>';
+  } else if (now.done) {
+    const ids = Object.keys(players());
+    const place = racePlaces(game.racers?.[r.key], ids).find((p) => p.id === me.id)?.place;
+    status = `<p class="k-big right">Du er i mål!</p><p class="lede">Du er nr. ${place}. Løbet slutter, når kun én mangler.</p>`;
+  } else if (Date.now() < raceRightUntil) {
+    status = '<p class="k-big right">Rigtigt!</p>';
+  } else if (s.paused) {
+    status = '<p class="k-big">Pause</p>';
+  } else if (now.lockedFor > 0) {
+    status = `<p class="k-big">Forkert</p><p class="lede">Du kan svare igen om ${now.lockedFor} sek.</p>`;
+  }
+  setHtml(app.querySelector("#r-status"), status);
+
+  const canAnswer = r.status === "open" && !s.paused && !now.done && !now.pending && now.lockedFor === 0;
+  const form = app.querySelector("#r-form");
+  form.hidden = over || now.done || now.pick;
+  const input = form.elements.answer;
+  input.disabled = !canAnswer;
+  const button = form.querySelector("button");
+  button.disabled = !canAnswer;
+  button.textContent = now.pending ? "Tjekker …" : "Svar";
+  app.querySelector("#r-left").textContent = `Forsøg ${now.wrong + 1} af ${TYPED_TRIES}. Derefter får du 3 svarmuligheder.`;
+
+  const options = app.querySelector("#r-option-list");
+  const list = over || now.done || !now.pick ? [] : racer.options || [];
+  const html = list
+    .map((o) => {
+      const out = now.out.includes(o);
+      return `<button type="button" class="r-option paper${out ? " out" : ""}" data-value="${escape(o)}"
+        ${out || !canAnswer ? "disabled" : ""}>${escape(o)}</button>`;
+    })
+    .join("");
+  setHtml(options, html);
+  app.querySelector("#r-options").hidden = !list.length;
+}
+
+// Only rebuild when something changed. (The browser writes innerHTML back in its own way, so
+// comparing with it would rebuild the buttons every tick, and a tap in between would be lost.)
+function setHtml(el, html) {
+  if (el.dataset.html === html) return;
+  el.dataset.html = html;
+  el.innerHTML = html;
+}
+
+async function sendRaceAnswer(me, input, picked) {
+  const r = game.race;
+  const text = String(picked ?? input?.value ?? "").trim().replace(/\s+/g, " ");
+  if (!r || busy) return;
+  if (!text) return input?.focus();
+  const now = racerNow(game.racers?.[r.key]?.[me.id], game.raceTries?.[r.key]?.[me.id], serverNow() - LOCK_MARGIN_MS);
+  if (r.status !== "open" || now.done || now.pending || now.lockedFor > 0) return;
+  if ((picked != null) !== now.pick) return; // typed while the options came, or the other way round
+  busy = true;
+  try {
+    // The rules only take the answer for the question you are on, and not while you are locked.
+    await set(ref(db, `games/${code}/raceTries/${r.key}/${me.id}`), {
+      q: now.step,
+      n: now.wrong + 1,
+      text: text.slice(0, 60),
+      at: serverTimestamp(),
+    });
+    if (input) input.value = "";
+  } catch {
+    if (gameState().paused) toast("Spillet er sat på pause.");
+    else if (game.race?.key !== r.key || game.race.status !== "open") toast("For sent. Løbet er slut.");
+    else toast("Svaret kom ikke igennem. Prøv igen.");
+  } finally {
+    busy = false;
+    if (app.dataset.key?.startsWith("race:")) updateRace(mine());
+  }
+}
+
+// The lock counts down, and "Rigtigt!" goes away again.
+setInterval(() => {
+  if (app.dataset.key?.startsWith("race:")) updateRace(mine());
+}, 250);
 
 async function claim(id) {
   if (busy || mine()) return;

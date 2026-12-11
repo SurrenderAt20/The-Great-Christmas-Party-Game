@@ -22,7 +22,8 @@ import {
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-database.js";
 import { watchVersion } from "./version.js?v=2";
-import { kendisNews, stedNews, forbindNews, standingsNews, storedNews } from "./news.js?v=2";
+import { kendisNews, stedNews, forbindNews, raceNews, standingsNews, storedNews } from "./news.js?v=2";
+import { TYPED_TRIES, PENALTY_SECONDS, raceIsRight, racePlaces, raceOver } from "./race.js?v=2";
 
 const CODE_KEY = "tgcpg.screenCode";
 const screenEl = document.querySelector(".screen");
@@ -120,6 +121,7 @@ function showGame(code) {
   secret = null;
   placeSecret = null;
   boardSecret = null;
+  raceSecret = null;
   stopMusic();
 
   const onError = (err) => (statusEl.textContent = describeError(err));
@@ -146,10 +148,10 @@ function showGame(code) {
         // A round is revealed: a little magic, once per round. Rounds already revealed when the
         // screen opens are skipped. (Firebase shows a write before the server accepts it, so a
         // refused reveal flickers; counting by round keeps that from playing the sound again.)
-        for (const round of [game.kendis, game.sted, game.forbind]) {
+        for (const round of [game.kendis, game.sted, game.forbind, game.race]) {
           if (round?.status !== "revealed" || revealedRounds.has(round.key)) continue;
           revealedRounds.add(round.key);
-          if (!first) playSound("effekter/magi.mp3");
+          if (!first) playSound(round === game.race ? "effekter/jubel.mp3" : "effekter/magi.mp3");
         }
         // The winners are shown: a cheer as the winner's block comes up.
         const st = { ...LOBBY_STATE, ...(game.state || {}) };
@@ -159,6 +161,7 @@ function showGame(code) {
         first = false;
         judge();
         boardsDone();
+        judgeRace();
         saveRevealed();
       },
       onError,
@@ -170,8 +173,10 @@ function showGame(code) {
         secret = all.kendis || (all.key ? all : null); // older games kept the kendis at the top
         placeSecret = all.sted || null;
         boardSecret = all.forbind || null;
+        raceSecret = all.race || null;
         render();
         judge();
+        judgeRace();
       },
       () => {},
     ),
@@ -182,7 +187,7 @@ function showGame(code) {
 // again later ("Vis igen"). Only the big screen writes it; showing it again changes nothing.
 const savedRounds = new Map(); // path -> what this screen last wrote there
 function saveRevealed() {
-  for (const type of ["kendis", "sted", "forbind"]) {
+  for (const type of ["kendis", "sted", "forbind", "race"]) {
     const round = game[type];
     if (round?.status !== "revealed" || !Number.isInteger(round.index)) continue;
     const path = `history/${type}/${round.index}`;
@@ -245,6 +250,7 @@ function render() {
   else if (view === "step" && currentStep(s).type === "kendis") renderKendis(currentStep(s));
   else if (view === "step" && currentStep(s).type === "sted") renderSted(currentStep(s));
   else if (view === "step" && currentStep(s).type === "forbind") renderForbind(currentStep(s));
+  else if (view === "step" && currentStep(s).type === "race") renderRace(currentStep(s));
   else if (view === "step" && currentStep(s).type === "finale") renderFinale();
   else if (view === "step") renderStep(s);
   if (view === "scores") renderScores(s.showScores ? null : currentStep(s));
@@ -317,7 +323,7 @@ function renderRules(s) {
           ${rules.points.map(([label, points]) => `<div><dt>${label}</dt><dd>${formatPoints(points)}</dd></div>`).join("")}
         </dl>
       </section>
-      <p class="rules-practice">${rules.practice}</p>
+      ${rules.practice ? `<p class="rules-practice">${rules.practice}</p>` : ""}
     </article>`;
 }
 
@@ -1027,6 +1033,198 @@ setInterval(async () => {
     revealingBoard = null;
   }
 }, 1000);
+
+// ---------- The Big Christmas Race ----------
+// A rope for every player. A right answer on the phone and their card climbs one knot; a wrong one
+// shakes it and locks it for a few seconds. The questions are only on the phones. The screen judges
+// the answers and ends the race when everyone but the last one is at the top.
+
+let raceSecret = null;
+
+function renderRace(step) {
+  const r = shownRound("race");
+  if (!r) {
+    stage.dataset.key = "";
+    stage.className = "stage title-stage";
+    stage.innerHTML = `
+      <p class="stage-kicker">${step.chapter || ""}</p>
+      <h2 class="stage-title">${step.title}</h2>
+      <p class="stage-text">Svar rigtigt på telefonen, og klatr op ad din snor. Først til toppen vinder.</p>`;
+    statusEl.textContent = "Løbet starter om lidt";
+    return;
+  }
+  const people = CHARACTERS.filter((c) => players()[c.id] || r.results?.[c.id]);
+  const count = r.count || r.questions?.length || 1;
+  const key = `race:${r.key}:${people.map((c) => c.id).join(",")}`;
+  const color = (id) => playingTeams(game.teams, game.teamOf, players()).find((t) => t.members.includes(id))?.color;
+  if (stage.dataset.key !== key) {
+    stage.dataset.key = key;
+    stage.className = "stage race-stage";
+    stage.innerHTML = `
+      <header class="race-head">
+        <p class="kendis-kicker"></p>
+        <h2 class="kendis-title">${escape(r.title || step.title)}</h2>
+      </header>
+      <p class="race-goal paper">Mål</p>
+      <ol class="race-lanes" style="--n:${people.length};--count:${count}">
+        ${people
+          .map(
+            (c) => `
+          <li class="lane" data-id="${c.id}" style="--team:${color(c.id) || "var(--papir)"};--at:0">
+            <span class="rope" aria-hidden="true">${Array.from({ length: count + 1 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</span>
+            <div class="climber">
+              <div class="climber-card paper">
+                <img src="${imageFor(c.id)}" alt="">
+                <span class="climber-name">${c.name}</span>
+                <span class="climber-lock" hidden></span>
+              </div>
+              <span class="climber-place paper" hidden></span>
+              <span class="climber-pop" hidden></span>
+            </div>
+          </li>`,
+          )
+          .join("")}
+      </ol>`;
+  }
+  stage.querySelector(".kendis-kicker").textContent = roundLabel(r, "Løb");
+  const racers = game.racers?.[r.key] || {};
+  const over = r.status === "revealed";
+  const places = over ? null : racePlaces(racers, people.map((c) => c.id));
+  for (const lane of stage.querySelectorAll(".lane")) {
+    const id = lane.dataset.id;
+    const me = racers[id] || {};
+    const step = Math.min(me.step || 0, count);
+    const wrong = me.wrong || 0;
+    // Animate only what changed since the last time this lane was drawn, not what was there already.
+    const seen = lane.dataset.seen ? JSON.parse(lane.dataset.seen) : null;
+    if (seen && step > seen.step) popLane(lane, "right", "Rigtigt!");
+    else if (seen && step === seen.step && wrong > seen.wrong) popLane(lane, "wrong", `${PENALTY_SECONDS} sek.`);
+    lane.style.setProperty("--at", step / count);
+    lane.classList.toggle("done", Boolean(me.doneAt));
+    if (seen && me.doneAt && !seen.done) playSound("effekter/magi.mp3");
+    lane.dataset.seen = JSON.stringify({ step, wrong, done: Boolean(me.doneAt) });
+
+    const result = over ? r.results?.[id] : places.find((p) => p.id === id);
+    const place = lane.querySelector(".climber-place");
+    place.hidden = !(over || me.doneAt);
+    if (result) {
+      const won = over && !r.practice && result.points ? ` <b>+${formatPoints(result.points)}</b>` : "";
+      place.innerHTML = `${result.place}.${won}`;
+    }
+  }
+  tickRace();
+
+  const done = people.filter((c) => racers[c.id]?.doneAt).length;
+  statusEl.textContent = over
+    ? r.practice
+      ? "Prøveløbet er slut. Det giver ingen point"
+      : "Løbet er slut"
+    : done
+      ? `${done} af ${people.length} er i mål. Løbet slutter, når kun én mangler`
+      : "Svar på telefonen. Først til toppen vinder";
+}
+
+// A sticker by the card: "Rigtigt!" and a hop, or the penalty and a shake.
+function popLane(lane, kind, text) {
+  const card = lane.querySelector(".climber");
+  const pop = lane.querySelector(".climber-pop");
+  pop.textContent = text;
+  pop.className = `climber-pop paper ${kind}`;
+  pop.hidden = false;
+  card.classList.remove("hop", "shake");
+  void card.offsetWidth;
+  card.classList.add(kind === "right" ? "hop" : "shake");
+  clearTimeout(pop.timer);
+  pop.timer = setTimeout(() => (pop.hidden = true), 2200);
+}
+
+// The penalty counts down on the card.
+function tickRace() {
+  const r = shownRound("race");
+  if (!r || !stage.classList.contains("race-stage")) return;
+  const racers = game.racers?.[r.key] || {};
+  for (const lane of stage.querySelectorAll(".lane")) {
+    const left = Math.ceil(((racers[lane.dataset.id]?.lockedUntil || 0) - serverNow()) / 1000);
+    const lock = lane.querySelector(".climber-lock");
+    const locked = r.status === "open" && left > 0;
+    lock.hidden = !locked;
+    if (locked && lock.textContent !== String(left)) lock.textContent = left;
+    lane.classList.toggle("locked", locked);
+  }
+}
+setInterval(tickRace, 250);
+
+// Judge the latest answer from every phone. Runs on the big screen only.
+const raceJudged = new Set();
+let finishingRace = null;
+async function judgeRace() {
+  const r = game.race;
+  const s = { ...LOBBY_STATE, ...(game.state || {}) };
+  if (!r || r.status !== "open" || !gameCode || raceSecret?.key !== r.key) return;
+  const tries = game.raceTries?.[r.key] || {};
+  const racers = game.racers?.[r.key] || {};
+  const count = raceSecret.answers?.length || 0;
+  const changes = {};
+  for (const [id, t] of Object.entries(tries)) {
+    const me = racers[id] || {};
+    const step = me.step || 0;
+    const wrong = me.wrong || 0;
+    if (me.doneAt || t.q !== step || t.n !== wrong + 1) continue;
+    const tag = `${r.key}/${id}/${t.q}/${t.n}`;
+    const answer = raceSecret.answers[step];
+    if (raceJudged.has(tag) || !answer) continue;
+    raceJudged.add(tag);
+    const picked = t.n > TYPED_TRIES;
+    const base = `racers/${r.key}/${id}`;
+    if (raceIsRight(t.text, answer, picked)) {
+      const next = step + 1;
+      changes[base] = { step: next, wrong: 0, lastAt: t.at, ...(next >= count ? { doneAt: t.at } : {}) };
+    } else {
+      changes[base] = {
+        step,
+        wrong: wrong + 1,
+        lockedUntil: t.at + PENALTY_SECONDS * 1000,
+        lastAt: me.lastAt || null,
+        options: wrong + 1 >= TYPED_TRIES ? answer.options || null : null,
+        out: picked ? [...(me.out || []), t.text] : null,
+      };
+    }
+  }
+  if (Object.keys(changes).length) {
+    try {
+      await update(ref(db, `games/${gameCode}`), changes);
+    } catch (err) {
+      console.warn("Kunne ikke dømme svarene i løbet", err);
+      Object.keys(changes).forEach((path) => {
+        const id = path.split("/")[2];
+        raceJudged.delete(`${r.key}/${id}/${tries[id].q}/${tries[id].n}`);
+      });
+    }
+    return; // the update comes back as a new snapshot, which checks whether the race is over
+  }
+
+  // Over: everyone but the last one is at the top, or the admin stopped it.
+  const ids = Object.keys(players());
+  if (s.phase !== "playing" || currentStep(s).type !== "race" || finishingRace === r.key) return;
+  if (!r.stopped && !raceOver(racers, ids)) return;
+  finishingRace = r.key;
+  const places = racePlaces(racers, ids);
+  const results = Object.fromEntries(places.map((p) => [p.id, { place: p.place, points: p.points, step: p.step, done: p.done }]));
+  const update_ = { "race/status": "revealed", "race/results": results };
+  if (!r.practice) {
+    for (const p of places) {
+      const team = teamIdOf(p.id, game.teams, game.teamOf, players());
+      if (team && p.points) update_[`scores/${team}`] = increment(p.points);
+    }
+    Object.assign(update_, newsItem(r.key, raceNews(places, count)));
+  }
+  try {
+    await update(ref(db, `games/${gameCode}`), update_);
+  } catch (err) {
+    console.warn("Kunne ikke afslutte løbet", err);
+    finishingRace = null;
+  }
+}
 
 // ---------- Sound ----------
 // Browsers only allow sound after someone has clicked the page, so the screen starts behind a button.

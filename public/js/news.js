@@ -70,6 +70,22 @@ export function forbindNews(title, results) {
   return [`Ingen fik alle ${total} i “${title}”. ${namesList(best)} kom tættest med ${top} rigtige`];
 }
 
+// The Big Christmas Race: the winner, the rest of the podium, and anyone who did not get to the top.
+export function raceNews(places, count) {
+  if (!places.length) return [];
+  const [first, ...rest] = places;
+  const lines = [
+    first.done
+      ? `${nameOf(first.id)} vandt The Big Christmas Race`
+      : `Ingen nåede i mål. ${nameOf(first.id)} kom længst med ${first.step} af ${count}`,
+  ];
+  const podium = rest.filter((r) => r.place <= 3);
+  if (podium.length) lines.push(podium.map((r) => `${nameOf(r.id)} blev nr. ${r.place}`).join(", "));
+  const out = places.filter((r) => !r.done);
+  if (first.done && out.length) lines.push(`${namesList(out.map((r) => r.id))} nåede ikke i mål`);
+  return lines;
+}
+
 // The standings right now, from a list sorted by points: [{ name, points }].
 export function standingsNews(list) {
   if (list.length < 2 || list[0].points === 0) return [];

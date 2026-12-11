@@ -426,6 +426,138 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sted-timer { font-family: var(--display); font-weight: 900; font-size: 24vh; line-height: .78; }
 .sted-timer.hurry { color: var(--lys); animation: pulse .5s ease-in-out infinite alternate; }
 .sted-reveal { display: grid; justify-items: start; gap: 2vh; }
+/* ---------- The Big Christmas Race ---------- */
+
+/* The title on the left, a rope for every player on the right, the goal across the top. */
+.stage.race-stage {
+  display: grid;
+  grid-template-columns: 22vw minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 3vw;
+  row-gap: 2vh;
+}
+.race-head { grid-row: 1 / 3; align-self: end; display: grid; justify-items: start; gap: 1.2vh; padding-bottom: 2vh; }
+.race-head .kendis-title { font-size: 9vh; overflow-wrap: break-word; }
+.race-head .kendis-kicker { opacity: .85; }
+.race-goal {
+  grid-column: 2;
+  padding: 1vh 0 .6vh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 4.6vh;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: .3em;
+  color: var(--julerod);
+  transform: rotate(-.5deg);
+}
+.race-lanes { --card: 17vh; grid-column: 2; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); min-height: 0; }
+.lane { position: relative; min-height: 0; }
+/* Baker's twine: red and white, with a knot for every question. */
+.rope {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.2vh;
+  margin-left: -.6vh;
+  border-radius: .6vh;
+  background: repeating-linear-gradient(-55deg, var(--papir) 0 .7vh, var(--bord-kant) .7vh 1.4vh);
+  box-shadow: 0 .3vh .6vh rgba(40, 0, 8, .4);
+}
+.rope i {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--i) / var(--count) * (100% - var(--card)) + var(--card) / 2);
+  width: 2.8vh;
+  height: 1.6vh;
+  margin: 0 0 -.8vh -1.4vh;
+  border-radius: 50%;
+  background: var(--bord-kant);
+  box-shadow: inset 0 .3vh 0 rgba(255, 255, 255, .3);
+}
+.climber {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: calc(var(--at) * (100% - var(--card)));
+  width: 12vh;
+  height: var(--card);
+  margin-left: -6vh;
+  transition: bottom 1s cubic-bezier(.3, 1.25, .5, 1);
+}
+.climber-card {
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  padding: .8vh .8vh .4vh;
+  box-shadow: inset 0 .6vh 0 var(--team), var(--paper-shadow);
+}
+.climber-card img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: 50% 10%; border-radius: .3vh; }
+.climber-name { font-family: var(--display); font-weight: 900; font-size: 3.2vh; line-height: 1.1; }
+/* Locked after a wrong answer: the seconds left, over a grey photo. */
+.climber-lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: .4vh;
+  background: rgba(42, 15, 20, .6);
+  color: var(--papir);
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 9vh;
+  line-height: 1;
+}
+.lane.locked .climber-card img { filter: grayscale(1); }
+.lane.done .climber-card { box-shadow: inset 0 0 0 .5vh var(--gran), var(--paper-shadow); }
+.climber-place {
+  position: absolute;
+  top: -2.4vh;
+  right: -4vh;
+  padding: .8vh 1.1vh .4vh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 5.4vh;
+  line-height: 1;
+  color: var(--gran);
+  white-space: nowrap;
+  rotate: 6deg;
+  animation: race-pop .4s cubic-bezier(.2, .9, .3, 1.4) backwards;
+}
+.climber-place b { font-size: .7em; }
+/* "Rigtigt!" or the penalty, stuck on above the card for a moment. */
+.climber-pop {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(100% + 1.2vh);
+  padding: .9vh 1.3vh .5vh;
+  font-family: var(--display);
+  font-weight: 900;
+  font-size: 6vh;
+  line-height: 1;
+  white-space: nowrap;
+  translate: -50% 0;
+  rotate: -4deg;
+  animation: race-pop .35s cubic-bezier(.2, .9, .3, 1.4) backwards, race-unpop .4s ease-in 1.8s forwards;
+}
+.climber-pop.right { color: var(--gran); }
+.climber-pop.wrong { color: var(--julerod); }
+.climber.hop { animation: race-hop .7s cubic-bezier(.3, 1.4, .5, 1); }
+.climber.shake { animation: race-shake .5s ease-in-out; }
+@keyframes race-pop { from { scale: .4; opacity: 0; } }
+@keyframes race-unpop { to { scale: .8; opacity: 0; } }
+@keyframes race-hop { 35% { transform: translateY(-3vh) scale(1.08); } }
+@keyframes race-shake {
+  20% { transform: translateX(-1.4vh) rotate(-3deg); }
+  40% { transform: translateX(1.4vh) rotate(3deg); }
+  60% { transform: translateX(-.8vh) rotate(-1.5deg); }
+  80% { transform: translateX(.8vh); }
+}
+
 /* ---------- The rules board ---------- */
 
 .stage.rules-stage { display: grid; place-items: center; }

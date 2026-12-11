@@ -421,6 +421,11 @@ code { font-size: 13px; word-break: break-all; }
 }
 .toast[data-kind="ok"] { background: var(--gran); }
 
+/* The race: the questions and answers, folded away until the host needs them. */
+.race-answers summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.race-answers ol { display: grid; gap: var(--s2); padding-left: 1.4em; list-style: decimal; }
+.race-answers strong { white-space: nowrap; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

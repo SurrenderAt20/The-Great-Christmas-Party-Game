@@ -450,6 +450,39 @@ button:disabled { cursor: default; }
 .forbind-phone #f-check, .sted-phone #s-check { position: sticky; bottom: max(var(--s4), env(safe-area-inset-bottom)); z-index: 2; }
 .forbind-phone.revealed .k-status { order: -1; }
 
+/* ---------- The Big Christmas Race ---------- */
+
+/* Your own rope, lying down: how far up you are. Red and white, like baker's twine. */
+.r-rope { height: 14px; border-radius: 7px; background: var(--julerod-dyb); box-shadow: inset 0 2px 3px rgba(40, 0, 8, .45); overflow: hidden; }
+.r-rope span {
+  display: block;
+  height: 100%;
+  min-width: 14px;
+  border-radius: 7px;
+  background: repeating-linear-gradient(-55deg, var(--papir) 0 7px, #d33a4c 7px 14px);
+  transition: width .6s cubic-bezier(.3, 1.4, .5, 1);
+}
+.r-question { display: grid; gap: var(--s2); padding: var(--s4) var(--s4) var(--s5); }
+.r-no { font-weight: 700; font-size: 15px; color: var(--blaek-svag); }
+.r-text { font-family: var(--display); font-weight: 900; font-size: 30px; line-height: 1.02; }
+/* A picture with the question. Tap it for the full size (the lightbox from "Hvad hører sammen?"). */
+.r-figure { position: relative; margin: var(--s2) 0 0; cursor: zoom-in; }
+.r-figure img { display: block; width: 100%; max-height: 42vh; object-fit: contain; border-radius: 3px; background: var(--papir-skygge); }
+.r-figure .fb-zoom { top: auto; left: auto; right: 8px; bottom: 8px; width: 44px; height: 44px; }
+.r-options { display: grid; gap: var(--s3); }
+.r-option {
+  min-height: 60px;
+  padding: var(--s3) var(--s4);
+  border: 0;
+  text-align: left;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.r-option:active:not(:disabled) { transform: translateY(2px); }
+.r-option:disabled:not(.out) { opacity: .7; }
+.r-option.out { opacity: .45; text-decoration: line-through; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
