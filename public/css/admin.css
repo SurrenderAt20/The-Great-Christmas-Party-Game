@@ -429,3 +429,41 @@ code { font-size: 13px; word-break: break-all; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Pakkeleg ---------- */
+
+/* A wrapped present cut from paper (the same as on the big screen and the phones). */
+.gift {
+  --s: 20px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: calc(var(--s) * .82);
+  margin-top: calc(var(--s) * .3);
+  border-radius: calc(var(--s) * .08);
+  vertical-align: middle;
+  background:
+    linear-gradient(90deg, transparent 41%, var(--papir) 41% 59%, transparent 59%),
+    linear-gradient(180deg, transparent 28%, var(--papir) 28% 42%, transparent 42%),
+    var(--gift);
+  box-shadow: 0 0 0 1px rgba(42, 15, 20, .25);
+}
+.gift::before, .gift::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--s) * -.3);
+  width: calc(var(--s) * .3);
+  height: calc(var(--s) * .26);
+  border: calc(var(--s) * .08) solid var(--gift);
+  border-radius: 60% 60% 10% 60%;
+}
+.gift::before { left: calc(50% - var(--s) * .4); rotate: -18deg; }
+.gift::after { right: calc(50% - var(--s) * .4); rotate: 18deg; scale: -1 1; }
+
+.gift-admin h3 { font-family: var(--display); font-weight: 900; font-size: 24px; line-height: 1; text-transform: uppercase; }
+.gift-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.gift-pick .toggle { min-height: 52px; padding: 0 var(--s2); gap: 6px; font-size: 18px; }
+.gift-pick .gift { margin-top: 4px; }
+.gift-holders { display: grid; gap: var(--s2); }
+.gift-holders li { display: flex; align-items: center; gap: var(--s3); }

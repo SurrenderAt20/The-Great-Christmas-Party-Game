@@ -483,6 +483,53 @@ button:disabled { cursor: default; }
 .r-option:disabled:not(.out) { opacity: .7; }
 .r-option.out { opacity: .45; text-decoration: line-through; }
 
+/* ---------- Pakkeleg ---------- */
+
+/* A wrapped present cut from paper (the same as on the big screen). */
+.gift {
+  --s: 26px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: calc(var(--s) * .82);
+  margin-top: calc(var(--s) * .3);
+  border-radius: calc(var(--s) * .08);
+  background:
+    linear-gradient(90deg, transparent 41%, var(--papir) 41% 59%, transparent 59%),
+    linear-gradient(180deg, transparent 28%, var(--papir) 28% 42%, transparent 42%),
+    var(--gift);
+  box-shadow: 0 0 0 calc(var(--s) * .06) var(--papir), 0 2px 3px rgba(40, 0, 8, .4);
+}
+.gift::before, .gift::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--s) * -.3);
+  width: calc(var(--s) * .3);
+  height: calc(var(--s) * .26);
+  border: calc(var(--s) * .08) solid var(--papir);
+  border-radius: 60% 60% 10% 60%;
+}
+.gift::before { left: calc(50% - var(--s) * .4); rotate: -18deg; }
+.gift::after { right: calc(50% - var(--s) * .4); rotate: 18deg; scale: -1 1; }
+
+.gift-banner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  padding-top: max(var(--s3), env(safe-area-inset-top));
+  background: var(--blaek);
+  color: var(--papir);
+  font-size: 15px;
+  line-height: 1.35;
+  box-shadow: 0 6px 14px -8px rgba(40, 0, 8, .7);
+}
+.gift-banner .gift + .gift { margin-left: -4px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

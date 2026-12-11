@@ -944,6 +944,60 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes finale-drop { from { transform: translateY(-8vh); opacity: 0; } }
 @keyframes finale-fade { from { transform: translateY(3vh); opacity: 0; } }
 
+/* ---------- Pakkeleg ---------- */
+
+/* A wrapped present cut from paper: the colour, a white ribbon each way, and a bow on top. */
+.gift {
+  --s: 3vh;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: calc(var(--s) * .82);
+  margin-top: calc(var(--s) * .3);
+  border-radius: calc(var(--s) * .08);
+  vertical-align: middle;
+  background:
+    linear-gradient(90deg, transparent 41%, var(--papir) 41% 59%, transparent 59%),
+    linear-gradient(180deg, transparent 28%, var(--papir) 28% 42%, transparent 42%),
+    var(--gift);
+  box-shadow: 0 0 0 calc(var(--s) * .05) var(--papir), 0 calc(var(--s) * .08) calc(var(--s) * .12) rgba(40, 0, 8, .45);
+}
+.gift::before, .gift::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--s) * -.3);
+  width: calc(var(--s) * .3);
+  height: calc(var(--s) * .26);
+  border: calc(var(--s) * .08) solid var(--papir);
+  border-radius: 60% 60% 10% 60%;
+}
+.gift::before { left: calc(50% - var(--s) * .4); rotate: -18deg; }
+.gift::after { right: calc(50% - var(--s) * .4); rotate: 18deg; scale: -1 1; }
+.gift.big { --s: 24vh; }
+
+/* In the footer while a gift is at stake. */
+.gift-chip { display: flex; align-items: center; gap: .8vw; padding: .6vh 1.2vw .6vh .9vw; border-radius: .4vh; background: var(--papir); color: var(--blaek); font-size: 2.6vh; font-weight: 700; }
+.gift-chip .gift { --s: 2.6vh; margin-top: .6vh; }
+
+/* The big moment: a gift is at stake, or changes hands. */
+.gift-show { z-index: 9; background: rgba(150, 16, 31, .95); padding: 0 10vw; }
+.gift-show .gift.big { margin-bottom: 3vh; animation: gift-in .7s cubic-bezier(.2, .9, .3, 1.4) backwards; }
+.gift-kicker { font-size: 3vh; font-weight: 700; opacity: .85; }
+.gift-title { max-width: 22ch; font-family: var(--display); font-weight: 900; font-size: 11vh; line-height: .88; text-transform: uppercase; animation: gift-in .6s cubic-bezier(.2, .9, .3, 1.2) .25s backwards; }
+.gift-text { max-width: 40ch; font-size: 3.6vh; line-height: 1.3; animation: gift-fade .6s ease-out .6s backwards; }
+.gift-face { position: absolute; top: 10vh; left: calc(50% - 30vh); width: 18vh; height: 22vh; padding: .8vh; object-fit: cover; object-position: 50% 10%; rotate: -6deg; animation: gift-in .6s cubic-bezier(.2, .9, .3, 1.4) .15s backwards; }
+@keyframes gift-in { from { scale: .3; opacity: 0; } }
+@keyframes gift-fade { from { opacity: 0; translate: 0 2vh; } }
+
+/* The gifts someone holds: in the corner of their card in the standings, and at the finale. */
+.gift-tags { display: inline-flex; gap: 1.4vh; }
+.gift-tags .gift { --s: 4.4vh; }
+.standing .gift-tags { position: absolute; top: 2vh; right: 1.2vw; }
+.finale-gifts { display: flex; align-items: center; gap: 1vh; margin-top: 1vh; font-size: 2.4vh; font-weight: 700; color: var(--gran); }
+.finale-gifts .gift { --s: 2.8vh; }
+.finale-list-name .gift-tags .gift { --s: 2.8vh; margin-top: 0; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

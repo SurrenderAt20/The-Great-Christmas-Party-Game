@@ -9,6 +9,7 @@ import { formatKm, secondsLeft } from "./sted.js?v=2";
 import { createMap, pinElement, drawLines } from "./map.js?v=2";
 import { boardHtml, drawStrings, formatPoints } from "./forbind.js?v=2";
 import { TYPED_TRIES, PENALTY_SECONDS, racerNow, racePlaces } from "./race.js?v=2";
+import { giftById, giftLabel, giftsOf, giftBonus, giftArt } from "./gifts.js?v=2";
 import {
   ref,
   get,
@@ -24,6 +25,7 @@ watchVersion();
 
 const app = document.getElementById("app");
 const toastEl = document.getElementById("toast");
+const giftBanner = document.getElementById("gift-banner");
 const CODE_KEY = "tgcpg.gameCode";
 
 let uid = null;
@@ -134,6 +136,7 @@ function render() {
   trackPresence(me);
   const s = gameState();
   joinSoloTeam(me, s);
+  renderGiftBanner(me, s);
   const step = DREJEBOG[s.step] || DREJEBOG[0];
   if (me && s.phase === "playing" && step.type === "kendis" && game.kendis) return renderKendis(me, step);
   if (me && s.phase === "playing" && step.type === "sted" && game.sted) return renderSted(me, step);
@@ -290,12 +293,48 @@ function gameText(me, s) {
     }</p>`;
 }
 
-// Your place at the end of the night, with equal points sharing a place.
+// Your place at the end of the night, with equal points sharing a place. The gifts count here.
 function finaleLine(team) {
   if (!team) return "Vinderne står på storskærmen.";
-  const mine = game.scores?.[team.id] || 0;
-  const better = playingTeams(game.teams, game.teamOf, players()).filter((t) => (game.scores?.[t.id] || 0) > mine).length;
-  return `${team.members.length > 1 ? "I" : "Du"} blev nr. ${better + 1}. Vinderne står på storskærmen.`;
+  const bonus = giftBonus(game);
+  const total = (t) => (game.scores?.[t.id] || 0) + (bonus[t.id]?.points || 0);
+  const mine = total(team);
+  const better = playingTeams(game.teams, game.teamOf, players()).filter((t) => total(t) > mine).length;
+  const gifts = bonus[team.id] ? ` Gaverne gav ${formatPoints(bonus[team.id].points)} ekstra point.` : "";
+  return `${team.members.length > 1 ? "I" : "Du"} blev nr. ${better + 1}.${gifts} Vinderne står på storskærmen.`;
+}
+
+// ---------- Pakkeleg ----------
+// A strip at the top: the gift at stake in the round being played, or else the gifts you hold.
+const GIFT_HOW = {
+  kendis: "Det hurtigste rigtige gæt tager den.",
+  sted: "Den, der kommer tættest på, tager den.",
+  forbind: "Flest rigtige snore tager den.",
+  race: "Vinderen af løbet tager den.",
+};
+function renderGiftBanner(me, s) {
+  const type = s.phase === "playing" ? DREJEBOG[s.step]?.type : null;
+  const round = GIFT_HOW[type] ? game[type] : null;
+  const gift = giftById(round?.gift);
+  let html = "";
+  if (me && gift && !round.giftDone && !round.practice && round.status !== "revealed") {
+    html = `${giftArt(gift)}<span><b>Der spilles om ${giftLabel(gift)}.</b> ${GIFT_HOW[type]}</span>`;
+  } else if (me && s.phase === "playing") {
+    const mine = giftsOf(me.id, game);
+    if (mine.length) {
+      const points = mine.reduce((sum, g) => sum + g.points, 0);
+      const names = mine.map(giftLabel);
+      const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} og ${names.at(-1)}` : names[0];
+      html = `${mine.map((g) => giftArt(g)).join("")}<span>Du har ${list}. ${
+        mine.length > 1 ? "De" : "Den"
+      } giver ${points} point til sidst, hvis ingen stjæler ${mine.length > 1 ? "dem" : "den"}.</span>`;
+    }
+  }
+  giftBanner.hidden = !html;
+  if (giftBanner.dataset.html !== html) {
+    giftBanner.dataset.html = html;
+    giftBanner.innerHTML = html;
+  }
 }
 
 // ---------- Kender du typen ----------

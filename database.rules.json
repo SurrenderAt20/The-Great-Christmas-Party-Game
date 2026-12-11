@@ -133,6 +133,9 @@
           },
           "countdown": {
             ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "gift": {
+            ".validate": "newData.val() === 'red' || newData.val() === 'blue' || newData.val() === 'yellow'"
           }
         },
         "guesses": {
@@ -167,6 +170,9 @@
           },
           "remaining": {
             ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "gift": {
+            ".validate": "newData.val() === 'red' || newData.val() === 'blue' || newData.val() === 'yellow'"
           }
         },
         "forbind": {
@@ -174,6 +180,9 @@
           ".validate": "newData.hasChildren(['key', 'index', 'status'])",
           "status": {
             ".validate": "newData.val() === 'open' || newData.val() === 'countdown' || newData.val() === 'revealed'"
+          },
+          "gift": {
+            ".validate": "newData.val() === 'red' || newData.val() === 'blue' || newData.val() === 'yellow'"
           }
         },
         "links": {
@@ -265,6 +274,9 @@
           },
           "stopped": {
             ".validate": "newData.isBoolean()"
+          },
+          "gift": {
+            ".validate": "newData.val() === 'red' || newData.val() === 'blue' || newData.val() === 'yellow'"
           }
         },
         "raceTries": {
@@ -302,6 +314,24 @@
               "wrong": {
                 ".validate": "newData.isNumber() && newData.val() >= 0"
               }
+            }
+          }
+        },
+        "gifts": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || root.child('games').child($code).child('meta/host').val() === auth.uid)",
+          "$gift": {
+            ".validate": "$gift.matches(/^(red|blue|yellow)$/) && newData.hasChildren(['holder', 'key', 'at'])",
+            "holder": {
+              ".validate": "newData.isString() && newData.val().matches(/^(niklas|kasper|ludvig|joni|teis)$/)"
+            },
+            "key": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "$other": {
+              ".validate": false
             }
           }
         },

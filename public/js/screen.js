@@ -3,7 +3,7 @@ import { db, signIn, describeError } from "./firebase.js?v=2";
 import { CHARACTERS, HOST, imageFor } from "./characters.js?v=2";
 import { DREJEBOG, LOBBY_STATE } from "./drejebog.js?v=2";
 import { loadSounds, soundUrl } from "./sounds.js?v=2";
-import { teamList, playingTeams, teamIdOf, formatLabel } from "./teams.js?v=2";
+import { teamList, playingTeams, teamIdOf, formatLabel, nameOf } from "./teams.js?v=2";
 import { rulesForStep } from "./regler.js?v=2";
 import { roundLabel } from "./runde.js?v=2";
 import { GUESSES, COUNTDOWN, isRight, pointsFor, progress } from "./kendis.js?v=2";
@@ -24,6 +24,7 @@ import {
 import { watchVersion } from "./version.js?v=2";
 import { kendisNews, stedNews, forbindNews, raceNews, standingsNews, storedNews } from "./news.js?v=2";
 import { TYPED_TRIES, PENALTY_SECONDS, raceIsRight, racePlaces, raceOver } from "./race.js?v=2";
+import { giftById, giftLabel, giftWinner, giftBonus, giftArt } from "./gifts.js?v=2";
 
 const CODE_KEY = "tgcpg.screenCode";
 const screenEl = document.querySelector(".screen");
@@ -42,6 +43,8 @@ const statusEl = document.getElementById("status");
 const newGameBtn = document.getElementById("new-game");
 const pauseEl = document.getElementById("pause");
 const startEl = document.getElementById("start");
+const giftChip = document.getElementById("gift-chip");
+const giftShow = document.getElementById("gift-show");
 
 let uid = null;
 let listeners = [];
@@ -158,10 +161,12 @@ function showGame(code) {
         const view = st.phase === "playing" && !st.showScores && !st.showRules ? DREJEBOG[st.step]?.type : null;
         if (view === "finale" && lastView !== "finale" && !first) setTimeout(() => playSound("effekter/jubel.mp3"), 2900);
         lastView = view;
+        announceGifts(first);
         first = false;
         judge();
         boardsDone();
         judgeRace();
+        awardGifts();
         saveRevealed();
       },
       onError,
@@ -254,6 +259,7 @@ function render() {
   else if (view === "step" && currentStep(s).type === "finale") renderFinale();
   else if (view === "step") renderStep(s);
   if (view === "scores") renderScores(s.showScores ? null : currentStep(s));
+  renderGiftChip(view === "step" && !s.showRules ? currentStep(s).type : null);
 }
 
 // Lobby: the teams people can join, with who is on them so far.
@@ -327,11 +333,18 @@ function renderRules(s) {
     </article>`;
 }
 
-// Everyone playing, best first. Equal points share a place.
-function standings() {
+// Everyone playing, best first. Equal points share a place. At the finale the gifts' extra points
+// are counted in; before that they are only shown as the gifts each one holds.
+function standings(withGifts = false) {
   const scores = game.scores || {};
+  const bonus = giftBonus(game);
   const list = playingTeams(game.teams, game.teamOf, players())
-    .map((t) => ({ ...t, points: scores[t.id] || 0 }))
+    .map((t) => ({
+      ...t,
+      points: (scores[t.id] || 0) + (withGifts ? bonus[t.id]?.points || 0 : 0),
+      gifts: bonus[t.id]?.gifts || [],
+      bonus: withGifts ? bonus[t.id]?.points || 0 : 0,
+    }))
     .sort((a, b) => b.points - a.points);
   list.forEach((t, i) => (t.rank = i > 0 && t.points === list[i - 1].points ? list[i - 1].rank : i + 1));
   return list;
@@ -355,6 +368,7 @@ function renderScores(step) {
         <span class="rank">${t.rank}</span>
         <h3>${escape(t.name)}</h3>
         <span class="faces">${t.members.map((id) => `<img src="${imageFor(id)}" alt="">`).join("")}</span>
+        ${giftTags(t)}
         <span class="points">${formatPoints(t.points)}<small>point</small></span>
       </li>`,
     )
@@ -366,7 +380,7 @@ function renderScores(step) {
 // The first time it is shown the podium builds up, third place first and the winner last.
 const PODIUM_HEIGHT = { 1: 100, 2: 78, 3: 62 }; // percent of the tallest block, by place
 function renderFinale() {
-  const list = standings();
+  const list = standings(true);
   const key = `finale:${list.map((t) => `${t.id}=${t.points}`).join(",")}`;
   if (stage.dataset.key === key) return;
   const build = !stage.dataset.key?.startsWith("finale:"); // a change of points only redraws
@@ -391,6 +405,7 @@ function renderFinale() {
             <span class="finale-rank">${t.rank}</span>
             <h3>${escape(t.name)}</h3>
             <span class="finale-points">${formatPoints(t.points)} point</span>
+            ${t.bonus ? `<span class="finale-gifts">${giftTags(t)} +${formatPoints(t.bonus)} for gaver</span>` : ""}
           </div>
         </li>`,
         )
@@ -404,7 +419,7 @@ function renderFinale() {
             (t) => `
           <li style="--team:${t.color}">
             <span class="finale-list-rank">${t.rank}.</span>
-            <span class="finale-list-name">${escape(t.name)}</span>
+            <span class="finale-list-name">${escape(t.name)}${t.gifts.length ? ` ${giftTags(t)}` : ""}</span>
             <span class="finale-list-points">${formatPoints(t.points)}</span>
           </li>`,
           )
@@ -1223,6 +1238,129 @@ async function judgeRace() {
   } catch (err) {
     console.warn("Kunne ikke afslutte løbet", err);
     finishingRace = null;
+  }
+}
+
+// ---------- Pakkeleg ----------
+// The admin can put a gift at stake in a round. The screen says so when the round starts, hands
+// the gift to the round's winner when the answer is shown, and counts the gifts at the finale.
+
+const GIFT_TYPES = ["kendis", "sted", "forbind", "race"];
+const GIFT_HOW = {
+  kendis: "Det hurtigste rigtige gæt tager den.",
+  sted: "Den, der kommer tættest på, tager den.",
+  forbind: "Flest rigtige snore tager den. Er I lige, vinder den hurtigste.",
+  race: "Vinderen af løbet tager den.",
+};
+
+const giftTags = (t) =>
+  t.gifts?.length ? `<span class="gift-tags" aria-label="Gaver: ${t.gifts.map((g) => g.name).join(", ")}">${t.gifts.map((g) => giftArt(g)).join("")}</span>` : "";
+
+// In the footer while a round with a gift is being played.
+function renderGiftChip(type) {
+  const round = GIFT_TYPES.includes(type) ? shownRound(type) : null;
+  const gift = giftById(round?.gift);
+  const live = gift && !round.giftDone && !round.practice;
+  giftChip.hidden = !live;
+  if (live) giftChip.innerHTML = `${giftArt(gift)} Der spilles om ${giftLabel(gift)}`;
+}
+
+// The big moments: a gift is at stake, and a gift changes hands. Shown once each; what was already
+// there when the screen opened is not shown again.
+const giftMoments = new Set();
+let giftQueue = Promise.resolve();
+function announceGifts(first) {
+  for (const type of GIFT_TYPES) {
+    const round = game[type];
+    const gift = giftById(round?.gift);
+    if (!gift || round.practice) continue;
+    const start = `${round.key}:${gift.id}:start`;
+    const done = `${round.key}:${gift.id}:done`;
+    if (!giftMoments.has(start)) {
+      giftMoments.add(start);
+      if (!first && round.status === "open" && !round.giftDone) {
+        showGiftMoment(`
+          ${giftArt(gift, "big")}
+          <p class="gift-kicker">Pakkeleg</p>
+          <h2 class="gift-title">Der spilles om ${giftLabel(gift)}</h2>
+          <p class="gift-text">${GIFT_HOW[type]} Den giver ${gift.points} point til sidst.</p>`, 0);
+      }
+    }
+    if (round.giftDone && !giftMoments.has(done)) {
+      giftMoments.add(done);
+      if (first) continue;
+      const who = round.giftWinner;
+      const from = round.giftFrom;
+      const kept = Boolean(who && round.giftKept);
+      const title = !who
+        ? `Ingen vandt ${giftLabel(gift)}`
+        : kept
+          ? `${nameOf(who)} beholder ${giftLabel(gift)}`
+          : `${nameOf(who)} tager ${giftLabel(gift)}`;
+      const text = !who
+        ? "Den bliver, hvor den er."
+        : from
+          ? `Den er stjålet fra ${nameOf(from)}.`
+          : kept
+            ? "Ingen fik den stjålet."
+            : `Den giver ${gift.points} point til sidst, hvis ${nameOf(who)} stadig har den.`;
+      // After the answer has had a moment on the screen.
+      showGiftMoment(`
+        ${who ? `<img class="gift-face paper" src="${imageFor(who)}" alt="">` : ""}
+        ${giftArt(gift, "big")}
+        <h2 class="gift-title">${escape(title)}</h2>
+        <p class="gift-text">${escape(text)}</p>`, 2500);
+      if (who) setTimeout(() => playSound("effekter/jubel.mp3"), 2500);
+    }
+  }
+}
+
+function showGiftMoment(html, delay) {
+  giftQueue = giftQueue.then(
+    () =>
+      new Promise((done) =>
+        setTimeout(() => {
+          giftShow.innerHTML = html;
+          giftShow.hidden = false;
+          setTimeout(() => {
+            giftShow.hidden = true;
+            done();
+          }, 5000);
+        }, delay),
+      ),
+  );
+}
+
+// Hand out the gift of every round that has just been revealed. Runs on the big screen only.
+const giftsHanded = new Set();
+function awardGifts() {
+  if (!gameCode) return;
+  for (const type of GIFT_TYPES) {
+    const round = game[type];
+    const gift = giftById(round?.gift);
+    if (!gift || round.status !== "revealed" || round.giftDone || round.practice || giftsHanded.has(round.key)) continue;
+    giftsHanded.add(round.key);
+    const winner = giftWinner(type, round, game);
+    const had = game.gifts?.[gift.id]?.holder || null;
+    const changes = {
+      [`${type}/giftDone`]: true,
+      [`${type}/giftWinner`]: winner,
+      [`${type}/giftFrom`]: winner && had && had !== winner ? had : null,
+      [`${type}/giftKept`]: Boolean(winner && had === winner) || null,
+    };
+    if (winner) changes[`gifts/${gift.id}`] = { holder: winner, key: round.key, at: serverTimestamp() };
+    const line = !winner
+      ? null
+      : had && had !== winner
+        ? `${nameOf(winner)} stjal ${giftLabel(gift)} fra ${nameOf(had)}`
+        : had === winner
+          ? `${nameOf(winner)} beholdt ${giftLabel(gift)}`
+          : `${nameOf(winner)} fik ${giftLabel(gift)}`;
+    Object.assign(changes, newsItem(`gift-${round.key}`, line ? [line] : []));
+    update(ref(db, `games/${gameCode}`), changes).catch((err) => {
+      console.warn("Kunne ikke dele gaven ud", err);
+      giftsHanded.delete(round.key);
+    });
   }
 }
 

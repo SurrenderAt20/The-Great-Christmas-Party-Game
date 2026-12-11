@@ -17,6 +17,7 @@ import { GUESSES, COUNTDOWN, pointsFor, clueLabel, progress } from "./kendis.js?
 import { SECONDS, formatKm, secondsLeft } from "./sted.js?v=2";
 import { COUNTDOWN as FB_COUNTDOWN, randomId, shuffle, formatPoints } from "./forbind.js?v=2";
 import { racePlaces } from "./race.js?v=2";
+import { GIFTS, giftById, giftLabel, giftArt } from "./gifts.js?v=2";
 import {
   ref,
   get,
@@ -48,6 +49,7 @@ let kendisser = null; // the people for "Kender du typen", from content/kendisse
 let steder = null; // the places for "Hvor i verden?", from content/steder
 let braetter = null; // the boards for "Hvad hører sammen?", from content/forbind
 let races = null; // the races for "The Big Christmas Race", from content/race
+let nextGift = ""; // the gift the admin has picked for the next round, until that round starts
 let serverOffset = 0;
 onValue(ref(db, ".info/serverTimeOffset"), (snap) => (serverOffset = snap.val() || 0));
 const serverNow = () => Date.now() + serverOffset;
@@ -346,10 +348,10 @@ function renderControls() {
       <div><dt>Næste</dt><dd>${next ? escape(next.title) : "Det her er sidste del"}</dd></div>
       ${step.answer ? `<div><dt>Svar</dt><dd>${escape(step.answer)}</dd></div>` : ""}
     </dl>
-    ${step.type === "kendis" ? kendisControls() + roundList("kendis", kendisser, "Type", (x) => x.name) : ""}
-    ${step.type === "sted" ? stedControls() + roundList("sted", steder, "Destination", (x) => x.name) : ""}
-    ${step.type === "forbind" ? forbindControls() + roundList("forbind", braetter, "Bræt", (x) => x.title) : ""}
-    ${step.type === "race" ? raceControls() + roundList("race", races, "Løb", (x) => x.title) : ""}
+    ${step.type === "kendis" ? kendisControls() + giftControls("kendis") + roundList("kendis", kendisser, "Type", (x) => x.name) : ""}
+    ${step.type === "sted" ? stedControls() + giftControls("sted") + roundList("sted", steder, "Destination", (x) => x.name) : ""}
+    ${step.type === "forbind" ? forbindControls() + giftControls("forbind") + roundList("forbind", braetter, "Bræt", (x) => x.title) : ""}
+    ${step.type === "race" ? raceControls() + giftControls("race") + roundList("race", races, "Løb", (x) => x.title) : ""}
     ${chapterNav(s.step)}
     <div class="text-actions">
       <button class="text-button" data-action="lobby">Tilbage til lobbyen</button>
@@ -559,7 +561,7 @@ async function startKendis(index) {
   const key = `${index}-${Date.now().toString(36)}`;
   if (k && k.index === index) {
     if (!confirm("Start typen forfra? Gættene bliver slettet, og pointene fra den bliver trukket fra igen.")) return;
-    const undo = { [`guesses/${k.key}`]: null, [`verdicts/${k.key}`]: null, [`history/kendis/${index}`]: null };
+    const undo = { [`guesses/${k.key}`]: null, [`verdicts/${k.key}`]: null, [`history/kendis/${index}`]: null, ...undoGift(k) };
     for (const [team, list] of Object.entries(game.verdicts?.[k.key] || {})) {
       const points = Object.values(list).reduce((sum, v) => sum + (v.ok ? v.points : 0), 0);
       if (points && !k.practice) undo[`scores/${team}`] = increment(-points);
@@ -582,6 +584,7 @@ async function startKendis(index) {
     hint: item.hint || null,
     clues: [],
     status: "open",
+    gift: takeGift(kendisser, index, k),
   });
 }
 
@@ -676,7 +679,7 @@ async function startSted(index) {
   const st = game.sted;
   if (st && st.index === index) {
     if (!confirm("Start destinationen forfra? Nålene bliver slettet, og pointene fra den bliver trukket fra igen.")) return;
-    const undo = { [`pins/${st.key}`]: null, [`history/sted/${index}`]: null };
+    const undo = { [`pins/${st.key}`]: null, [`history/sted/${index}`]: null, ...undoGift(st) };
     const perTeam = {};
     for (const [id, r] of Object.entries(st.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
@@ -702,6 +705,7 @@ async function startSted(index) {
     sameWithin: item.sameWithin || null,
     status: "open",
     endsAt: serverNow() + SECONDS * 1000,
+    gift: takeGift(steder, index, st),
   });
 }
 
@@ -783,7 +787,7 @@ async function startForbind(index) {
   const fb = game.forbind;
   if (fb && fb.index === index) {
     if (!confirm("Start brættet forfra? Svarene bliver slettet, og pointene fra det bliver trukket fra igen.")) return;
-    const undo = { [`links/${fb.key}`]: null, [`drafts/${fb.key}`]: null, [`history/forbind/${index}`]: null };
+    const undo = { [`links/${fb.key}`]: null, [`drafts/${fb.key}`]: null, [`history/forbind/${index}`]: null, ...undoGift(fb) };
     const perTeam = {};
     for (const [id, r] of Object.entries(fb.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
@@ -809,7 +813,63 @@ async function startForbind(index) {
     left: shuffle(pairs.map((p) => clean(p.left))),
     right: shuffle(pairs.map((p) => clean(p.right))),
     status: "open",
+    gift: takeGift(braetter, index, fb),
   });
+}
+
+// ---------- Pakkeleg ----------
+// The admin picks a gift for the next round (or the one being played). The big screen announces
+// it and hands it to the round's winner. See gifts.js.
+
+function giftControls(type) {
+  if (!game.state) return "";
+  const round = game[type];
+  const running = round && round.status !== "revealed";
+  const current = running ? round.gift || "" : nextGift;
+  const locked = running && (round.practice || round.giftDone);
+  const holders = GIFTS.map((g) => {
+    const who = game.gifts?.[g.id]?.holder;
+    return `<li>${giftArt(g)} <span>${capitalize(giftLabel(g))} (${g.points} point): <strong>${who ? nameOf(who) : "ingen endnu"}</strong></span></li>`;
+  }).join("");
+  const note = running
+    ? round.practice
+      ? "Der spilles ikke om gaver i en prøverunde."
+      : round.gift
+        ? `Der spilles om ${giftLabel(giftById(round.gift))} i denne runde.`
+        : "Du kan stadig lægge en gave i runden, der er i gang."
+    : nextGift
+      ? `Næste runde spilles om ${giftLabel(giftById(nextGift))}. Storskærmen afslører det, når runden starter.`
+      : "Vælg en gave, før du starter næste runde, hvis der skal spilles om den.";
+  return `
+    <div class="kendis-admin gift-admin">
+      <h3>Pakkeleg</h3>
+      <div class="gift-pick" role="group" aria-label="${running ? "Gave i denne runde" : "Gave i næste runde"}">
+        ${["", ...GIFTS.map((g) => g.id)]
+          .map((id) => {
+            const g = giftById(id);
+            return `<button class="toggle ${current === id ? "on" : ""}" data-action="gift-pick" data-path="${type}" data-id="${id}"
+              aria-pressed="${current === id}" ${locked ? "disabled" : ""}>${g ? `${giftArt(g)} ${capitalize(g.name)}` : "Ingen"}</button>`;
+          })
+          .join("")}
+      </div>
+      <p class="small">${note}</p>
+      <ul class="gift-holders">${holders}</ul>
+    </div>`;
+}
+
+// The gift for a round that starts now: the one picked for it, or the same as before when a round
+// is started again. Practice rounds never have one.
+function takeGift(list, index, before) {
+  const gift = list[index]?.practice ? null : nextGift || (before?.index === index ? before.gift : null) || null;
+  nextGift = "";
+  return gift;
+}
+
+// Starting a round again gives its gift back to the one who had it before, if nobody has taken it since.
+function undoGift(round) {
+  const gift = giftById(round?.gift);
+  if (!gift || !round.giftDone || !round.giftWinner || game.gifts?.[gift.id]?.key !== round.key) return {};
+  return { [`gifts/${gift.id}`]: round.giftFrom ? { holder: round.giftFrom, key: "undo", at: serverNow() - 1000 } : null };
 }
 
 // ---------- The Big Christmas Race ----------
@@ -887,7 +947,7 @@ async function startRace(index) {
   const r = game.race;
   if (r && r.index === index) {
     if (!confirm("Start løbet forfra? Alle starter forfra, og pointene fra det bliver trukket fra igen.")) return;
-    const undo = { [`raceTries/${r.key}`]: null, [`racers/${r.key}`]: null, [`history/race/${index}`]: null };
+    const undo = { [`raceTries/${r.key}`]: null, [`racers/${r.key}`]: null, [`history/race/${index}`]: null, ...undoGift(r) };
     const perTeam = {};
     for (const [id, x] of Object.entries(r.results || {})) {
       const team = teamIdOf(id, game.teams, game.teamOf, game.players);
@@ -916,6 +976,7 @@ async function startRace(index) {
     count: questions.length,
     questions: questions.map((q) => String(q.q)),
     images: questions.map((q) => q.image || ""), // a picture on the phone, if the question has one
+    gift: takeGift(races, index, r),
   });
 }
 
@@ -1253,6 +1314,7 @@ async function act(action, { id, path, n, delta, step }) {
         race: null,
         raceTries: null,
         racers: null,
+        gifts: null,
       });
     case "team-points":
       return runTransaction(ref(db, `games/${code}/scores/${id}`), (v) => (v || 0) + delta);
@@ -1294,6 +1356,18 @@ async function act(action, { id, path, n, delta, step }) {
     case "forbind-force":
       if (!confirm("Ikke alle har trykket Tjek. Vis svaret alligevel? De snore, de har nået at trække, tæller med.")) return;
       return update(ref(db, `games/${code}/forbind`), { status: "countdown", countdown: FB_COUNTDOWN });
+    case "gift-pick": {
+      // While a round is being played the gift goes straight on it; otherwise it waits for the next one.
+      const round = game[path];
+      const pick = giftById(id)?.id || "";
+      if (round && round.status !== "revealed") {
+        if (round.practice || round.giftDone) return;
+        if (pick && !round.gift && !confirm(`Spil om ${giftLabel(giftById(pick))} i runden, der er i gang?`)) return;
+        return update(ref(db, `games/${code}/${path}`), { gift: pick || null });
+      }
+      nextGift = nextGift === pick ? "" : pick;
+      return renderControls();
+    }
     case "race-start":
       if (!okToSkip("race", Number(id))) return;
       if (s.review) await update(stateRef, { review: null });
