@@ -4,7 +4,8 @@
 //   content/steder                      = [{ name, lat, lng, image }]          admin only
 //   secrets/<code>/sted                 = { key, name, lat, lng }              admin and the big screen only
 //   games/<code>/sted                   = { key, index, total, image, status, endsAt, remaining, reveal, results }
-//   games/<code>/pins/<key>/<character> = { lat, lng }                         written by that player until time is up
+//   games/<code>/pins/<key>/<character> = { lat, lng, done }                   written by that player until time is up
+//                                                                              or until Tjek (done: true) locks it
 
 export const SECONDS = 30;
 // Pins that arrive this long after the deadline still count (slow phones, slow wifi).

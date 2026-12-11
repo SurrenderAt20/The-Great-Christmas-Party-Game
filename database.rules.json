@@ -217,8 +217,11 @@
           ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
           "$key": {
             "$character": {
-              ".write": "auth != null && newData.exists() && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && root.child('games').child($code).child('sted/key').val() === $key && root.child('games').child($code).child('sted/status').val() === 'open' && root.child('games').child($code).child('sted/endsAt').isNumber() && now <= root.child('games').child($code).child('sted/endsAt').val() + 1500",
+              ".write": "auth != null && newData.exists() && root.child('games').child($code).child('players').child($character).child('uid').val() === auth.uid && root.child('games').child($code).child('sted/key').val() === $key && root.child('games').child($code).child('sted/status').val() === 'open' && root.child('games').child($code).child('sted/endsAt').isNumber() && now <= root.child('games').child($code).child('sted/endsAt').val() + 1500 && data.child('done').val() !== true",
               ".validate": "newData.hasChildren(['lat', 'lng'])",
+              "done": {
+                ".validate": "newData.val() === true"
+              },
               "lat": {
                 ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
               },

@@ -457,7 +457,8 @@ async function submitGuess(me, input) {
 }
 
 // ---------- Hvor i verden? ----------
-// Tap the map to put your pin, drag it to move it. Pins lock when the time is up.
+// Tap the map to put your pin, drag it to move it, and press Tjek to lock it. Pins also lock when
+// the time is up; a pin without Tjek still counts. When everyone has pressed Tjek the answer comes.
 // Like the kendis page, this is built once per place and then updated in place, so the map stays put.
 
 let serverOffset = 0;
@@ -488,8 +489,10 @@ function renderSted(me, step) {
         <button class="sted-thumb" id="s-thumb" type="button" aria-label="Vis billedet større"><img alt=""></button>
       </div>
       <div class="k-status" id="s-status" aria-live="polite"></div>
-      <div class="phone-map" id="s-map" aria-label="Verdenskort. Tryk for at sætte din nål."></div>`;
+      <div class="phone-map" id="s-map" aria-label="Verdenskort. Tryk for at sætte din nål."></div>
+      <button class="primary big" id="s-check" type="button"></button>`;
     app.querySelector("#s-thumb").addEventListener("click", () => app.classList.toggle("photo-open"));
+    app.querySelector("#s-check").addEventListener("click", () => confirmPin(me));
     openPlaceMap(me, st);
   }
 
@@ -518,15 +521,26 @@ function renderSted(me, step) {
           : "Du nåede ikke at sætte en nål."
       }</p>`;
     showAnswerOnMap(me, st, mine);
+  } else if (mine?.done) {
+    const waiting = CHARACTERS.filter((c) => players()[c.id] && !game.pins?.[st.key]?.[c.id]?.done).map((c) => c.id);
+    status = `<p class="lede">Din nål er låst.${waiting.length ? ` Venter på ${namesList(waiting)}.` : ""}</p>`;
   } else if (gameState().paused) {
     status = '<p class="lede">Pause. Tiden står stille.</p>';
   } else {
     status = `<p class="lede">${
-      mine ? "Din nål er sat. Du kan flytte den, indtil tiden er gået." : "Tryk på kortet, hvor du tror billedet er taget."
+      mine
+        ? "Du kan stadig flytte nålen. Tryk Tjek, når den sidder rigtigt."
+        : "Tryk på kortet, hvor du tror billedet er taget."
     }</p>`;
   }
   const statusEl = app.querySelector("#s-status");
   if (statusEl.innerHTML !== status) statusEl.innerHTML = status;
+
+  placeMap?.marker?.setDraggable(canPin());
+  const check = app.querySelector("#s-check");
+  check.hidden = st.status !== "open" || Boolean(mine?.done);
+  check.disabled = !mine || !canPin();
+  check.textContent = mine ? "Tjek" : "Sæt din nål først";
 }
 
 async function openPlaceMap(me, st) {
@@ -552,7 +566,14 @@ async function openPlaceMap(me, st) {
 
 function canPin() {
   const st = game.sted;
-  return st?.status === "open" && Boolean(st.endsAt) && !gameState().paused && st.endsAt > serverNow();
+  const me = mine();
+  return (
+    st?.status === "open" &&
+    Boolean(st.endsAt) &&
+    !gameState().paused &&
+    st.endsAt > serverNow() &&
+    !game.pins?.[st.key]?.[me?.id]?.done
+  );
 }
 
 function putMarker(me, lngLat) {
@@ -576,6 +597,22 @@ async function savePin(me, at) {
     await set(ref(db, `games/${code}/pins/${st.key}/${me.id}`), { lat: round(at.lat), lng: round(at.lng) });
   } catch {
     toast(canPin() ? "Nålen kom ikke igennem. Prøv igen." : "Tiden er gået. Nålen blev ikke flyttet.");
+  }
+}
+
+// Tjek: the pin is sent once more, now locked, from where the marker stands.
+async function confirmPin(me) {
+  const st = game.sted;
+  const at = placeMap?.marker?.getLngLat().wrap() || game.pins?.[st?.key]?.[me.id];
+  if (!at || !canPin()) return;
+  const round = (n) => Math.round(n * 100000) / 100000;
+  const check = app.querySelector("#s-check");
+  check.disabled = true;
+  try {
+    await set(ref(db, `games/${code}/pins/${st.key}/${me.id}`), { lat: round(at.lat), lng: round(at.lng), done: true });
+  } catch {
+    check.disabled = false;
+    toast(canPin() ? "Nålen kom ikke igennem. Prøv igen." : "Tiden er gået. Din nål tæller, hvor den står.");
   }
 }
 

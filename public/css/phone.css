@@ -447,7 +447,7 @@ button:disabled { cursor: default; }
 .fb-string.right { stroke: var(--gran-lys); }
 .fb-string.wrong { stroke: var(--papir); stroke-dasharray: 6 8; opacity: .5; }
 .fb-string.answer { stroke: var(--lys); stroke-width: 3; stroke-dasharray: 2 7; }
-.forbind-phone #f-check { position: sticky; bottom: max(var(--s4), env(safe-area-inset-bottom)); }
+.forbind-phone #f-check, .sted-phone #s-check { position: sticky; bottom: max(var(--s4), env(safe-area-inset-bottom)); z-index: 2; }
 .forbind-phone.revealed .k-status { order: -1; }
 
 @media (prefers-reduced-motion: reduce) {

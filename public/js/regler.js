@@ -32,7 +32,7 @@ export const RULES = {
     title: "Hvor i verden?",
     steps: [
       "Storskærmen viser et billede af et sted i verden.",
-      `Du har ${SECONDS} sekunder til at sætte en nål på kortet på din telefon.`,
+      `Du har ${SECONDS} sekunder til at sætte en nål på kortet på din telefon. Tryk Tjek, når den sidder rigtigt.`,
       "Den tætteste nål vinder. Den næste får ét point mindre, og så videre.",
       "Afstanden sætter loftet: du skal være tæt på for at få de store point.",
     ],

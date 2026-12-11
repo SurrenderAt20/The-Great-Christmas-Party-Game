@@ -741,11 +741,12 @@ function renderSted(step) {
     list.innerHTML = people
       .map((c) => {
         const placed = Boolean(pins[c.id]);
+        const done = Boolean(pins[c.id]?.done);
         return `
           <li class="sted-player paper${placed ? " placed" : ""}" style="--team:${color(c.id) || "var(--frost)"}">
             <img src="${imageFor(c.id)}" alt="">
             <span class="sted-player-name">${c.name}</span>
-            <span class="sted-player-note">${placed ? "Nål sat" : "Mangler"}</span>
+            <span class="sted-player-note">${done ? "Klar" : placed ? "Nål sat" : "Mangler"}</span>
           </li>`;
       })
       .join("");
@@ -808,7 +809,7 @@ async function showPlaceMap(st, pins, color) {
   }
 }
 
-// The countdown, and the end of the round when time is up.
+// The countdown, and the end of the round when time is up or everyone has pressed Tjek.
 function tickSted() {
   const st = game.sted;
   const timer = stage.querySelector(".sted-timer");
@@ -822,7 +823,10 @@ let finishing = null;
 async function finishSted() {
   const st = game.sted;
   if (!st || st.status !== "open" || !st.endsAt || !gameCode || placeSecret?.key !== st.key) return;
-  if (serverNow() < st.endsAt + GRACE_MS + 300 || finishing === st.key) return;
+  const pins = game.pins?.[st.key] || {};
+  const ids = Object.keys(players());
+  const allDone = ids.length > 0 && ids.every((id) => pins[id]?.done);
+  if ((!allDone && serverNow() < st.endsAt + GRACE_MS + 300) || finishing === st.key) return;
   finishing = st.key;
   const ranked = rankPins(game.pins?.[st.key], placeSecret);
   const results = {};

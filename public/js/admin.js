@@ -605,9 +605,10 @@ function stedControls() {
   let body = "";
   if (st.status === "open") {
     const missing = people.filter((c) => !pins[c.id]);
+    const done = people.filter((c) => pins[c.id]?.done);
     body = `
       <p class="phase" id="admin-timer">${timerText(st)}</p>
-      <p class="small">${people.length - missing.length} af ${people.length} har sat en nål.${
+      <p class="small">${people.length - missing.length} af ${people.length} har sat en nål, ${done.length} har trykket Tjek.${
         missing.length ? ` Mangler: ${namesListOf(missing)}.` : ""
       }</p>
       <button class="text-button danger" data-action="sted-stop">Stop tiden nu</button>`;
