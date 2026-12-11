@@ -1,8 +1,11 @@
 // "Hvor i verden?": a photo of a place, 30 seconds to put a pin on the map. Every player has
 // their own pin. Points go to the player's team; see rankPins for how many.
 //
-//   content/steder                      = [{ name, lat, lng, image }]          admin only
-//   secrets/<code>/sted                 = { key, name, lat, lng }              admin and the big screen only
+//   content/steder                      = [{ name, lat, lng, image, note, sameWithin }]  admin only
+//   secrets/<code>/sted                 = { key, name, note, lat, lng, sameWithin }  admin and the big screen only
+//
+// sameWithin (km, optional): every pin closer than this shares first place and its points. Used for
+// small local places, where being on the spot is what counts.
 //   games/<code>/sted                   = { key, index, total, image, status, endsAt, remaining, reveal, results }
 //   games/<code>/pins/<key>/<character> = { lat, lng, done }                   written by that player until time is up
 //                                                                              or until Tjek (done: true) locks it
@@ -30,15 +33,19 @@ export function km(a, b) {
 // Closest first. The closest pin gets what its distance is worth (3, 2 or 1). Every next place
 // gets one point less than the place before it, and never more than its own distance is worth.
 // So 250 km and 275 km give 2 and 1; 30 km, 40 km and 900 km give 3, 2 and 1.
-// Equal distances share a place and its points.
+// Equal distances share a place and its points, and so do all pins within answer.sameWithin km.
 export function rankPins(pins, answer) {
+  const within = Number(answer?.sameWithin) || 0;
   const list = Object.entries(pins || {})
     .filter(([, p]) => Number.isFinite(p?.lat) && Number.isFinite(p?.lng))
-    .map(([id, p]) => ({ id, km: Math.round(km(p, answer) * 10) / 10 }))
-    .sort((a, b) => a.km - b.km);
+    .map(([id, p]) => {
+      const distance = Math.round(km(p, answer) * 10) / 10;
+      return { id, km: distance, order: distance < within ? 0 : distance };
+    })
+    .sort((a, b) => a.order - b.order);
   list.forEach((entry, i) => {
     const prev = list[i - 1];
-    if (prev && entry.km === prev.km) {
+    if (prev && entry.order === prev.order) {
       entry.rank = prev.rank;
       entry.points = prev.points;
       return;

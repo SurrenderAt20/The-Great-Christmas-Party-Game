@@ -711,10 +711,17 @@ function renderSted(step) {
           <p class="sted-note"></p>
         </div>
         <ol class="sted-players"></ol>
+        <p class="sted-same paper" hidden></p>
       </aside>`;
   }
 
   const revealed = st.status === "revealed";
+  // Small local places: everyone close enough shares first place. Say so in the corner.
+  const same = stage.querySelector(".sted-same");
+  same.hidden = !st.sameWithin;
+  same.textContent = st.sameWithin
+    ? `Her deler alle inden for ${formatKm(st.sameWithin).replace("under ", "")} førstepladsen og får de samme point.`
+    : "";
   const photo = stage.querySelector(".sted-photo");
   if (st.image && photo.getAttribute("src") !== st.image) photo.src = st.image;
   photo.hidden = revealed;

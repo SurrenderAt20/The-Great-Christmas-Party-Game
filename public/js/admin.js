@@ -675,12 +675,20 @@ async function startSted(index) {
     await update(ref(db, `games/${code}`), undo);
   }
   const key = `${index}-${Date.now().toString(36)}`;
-  await set(ref(db, `secrets/${code}/sted`), { key, name: item.name, note: item.note || "", lat: item.lat, lng: item.lng });
+  await set(ref(db, `secrets/${code}/sted`), {
+    key,
+    name: item.name,
+    note: item.note || "",
+    lat: item.lat,
+    lng: item.lng,
+    sameWithin: item.sameWithin || null,
+  });
   await set(ref(db, `games/${code}/sted`), {
     key,
     index,
     ...numbering(steder, index),
     image: item.image || "",
+    sameWithin: item.sameWithin || null,
     status: "open",
     endsAt: serverNow() + SECONDS * 1000,
   });
