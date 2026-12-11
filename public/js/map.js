@@ -1,5 +1,6 @@
 // The world map for "Hvor i verden?". MapLibre draws it; the map data comes from OpenFreeMap
-// (free, no key). Every label is removed except the country names, which are shown in Danish.
+// (free, no key). Every label is removed except country and place names (cities, towns, villages),
+// which are shown in Danish where a Danish name exists.
 const VERSION = "5.24.1";
 const BASE = `https://unpkg.com/maplibre-gl@${VERSION}/dist/`;
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
@@ -23,16 +24,17 @@ function loadMapLibre() {
   return library;
 }
 
+const KEEP = /^label_(country|city|town|village)/;
+const DANISH = ["coalesce", ["get", "name:da"], ["get", "name:latin"], ["get", "name"]];
+
 let style;
-function countryNamesOnly() {
+function placeNamesOnly() {
   style ??= fetch(STYLE)
     .then((r) => r.json())
     .then((s) => {
-      s.layers = s.layers.filter((l) => l.type !== "symbol" || l.id.startsWith("label_country"));
+      s.layers = s.layers.filter((l) => l.type !== "symbol" || KEEP.test(l.id));
       for (const l of s.layers) {
-        if (l.id.startsWith("label_country")) {
-          l.layout["text-field"] = ["coalesce", ["get", "name:da"], ["get", "name:latin"], ["get", "name"]];
-        }
+        if (KEEP.test(l.id)) l.layout["text-field"] = DANISH;
       }
       return s;
     })
@@ -45,7 +47,7 @@ function countryNamesOnly() {
 
 // A flat, non-rotating world map in `container`.
 export async function createMap(container, options = {}) {
-  const [maplibregl, mapStyle] = await Promise.all([loadMapLibre(), countryNamesOnly()]);
+  const [maplibregl, mapStyle] = await Promise.all([loadMapLibre(), placeNamesOnly()]);
   const map = new maplibregl.Map({
     container,
     style: mapStyle,
